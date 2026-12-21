@@ -220,6 +220,9 @@ button{cursor:pointer}
   </nav>
 
   <main class="corps">
+      <div id="sms-no-access" class="empty-state" hidden>
+        Aucune permission SMS disponible pour ce compte.
+      </div>
     <!-- Conversations -->
     <section class="vue vue-conv" id="vue-conv">
       <div class="col-liste">
@@ -377,13 +380,193 @@ button{cursor:pointer}
     clearTimeout(notifTimer); notifTimer = setTimeout(function(){ n.hidden = true; }, 4000);
   }
 
+
+async function smsIdemTicket(email, telephone, message) {
+
+  if (!email || !globalThis.crypto?.subtle ||
+      !globalThis.crypto?.randomUUID) {
+    throw new Error('Protection SMS indisponible');
+  }
+
+  const donnees = JSON.stringify([
+    String(email).trim().toLowerCase(),
+    String(telephone).trim(),
+    String(message)
+  ]);
+
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(donnees)
+  );
+
+  const empreinte = Array.from(
+    new Uint8Array(digest),
+    b => b.toString(16).padStart(2, '0')
+  ).join('');
+
+  const stockage = 'capturair-sms-pending-v1:' + empreinte;
+
+  let key = localStorage.getItem(stockage);
+
+  if (!key) {
+    key = crypto.randomUUID();
+    localStorage.setItem(stockage, key);
+  }
+
+  if (!/^[A-Za-z0-9_-]{16,128}$/.test(key)) {
+    throw new Error('Cle SMS locale invalide');
+  }
+
+  return {key, stockage};
+}
+
+function smsIdemForget(ticket) {
+  if (!ticket) return;
+
+  try {
+    if (localStorage.getItem(ticket.stockage) === ticket.key) {
+      localStorage.removeItem(ticket.stockage);
+    }
+  } catch {
+    // En cas de doute, conserver la protection.
+  }
+}
+
+
+  var smsPageGrants = new Set();
+  var smsPageBusy = false;
+  var smsPageRefresh = false;
+
+  function smsPageHas(permission){
+    return !!token && smsPageGrants.has(permission);
+  }
+
+  function smsPageVisible(id, visible){
+    var e = $(id);
+    if(e) e.style.display = visible ? '' : 'none';
+  }
+
+  function smsPageControls(){
+
+    var read = smsPageHas('sms.read');
+    var send = smsPageHas('sms.send');
+    var contactsRead = smsPageHas('sms.contacts.read');
+    var contactsWrite = smsPageHas('sms.contacts.write');
+    var importer = smsPageHas('sms.import');
+
+    var conv = read || send;
+    var rep = contactsRead || contactsWrite || importer;
+
+    smsPageVisible('composer', send);
+    smsPageVisible('btn-nouveau', send);
+    smsPageVisible('recherche-conv', read);
+    smsPageVisible('fil-contact', contactsWrite);
+    smsPageVisible('btn-ajout-contact', contactsWrite);
+    smsPageVisible('recherche-rep', contactsRead);
+    smsPageVisible('quota', read || send);
+
+    $('btn-importer').closest('.carte-import')
+      .style.display = importer ? '' : 'none';
+
+    $('texte').disabled = smsPageBusy || !send;
+
+    document.querySelectorAll('.onglet').forEach(function(b){
+      var allowed = b.dataset.onglet === 'conv' ? conv : rep;
+      b.style.display = allowed ? '' : 'none';
+    });
+
+    var actif = document.querySelector('.onglet.actif');
+    var choix = actif ? actif.dataset.onglet : '';
+
+    if((choix === 'conv' && !conv) ||
+       (choix === 'rep' && !rep) || !choix){
+      choix = conv ? 'conv' : rep ? 'rep' : '';
+    }
+
+    document.querySelectorAll('.onglet').forEach(function(b){
+      b.classList.toggle('actif', b.dataset.onglet === choix);
+    });
+
+    $('vue-conv').hidden = choix !== 'conv';
+    $('vue-rep').hidden = choix !== 'rep';
+    $('sms-no-access').hidden = conv || rep;
+
+    if(!read){
+      conversations = [];
+      $('liste-conv').textContent = '';
+      $('messages').textContent = '';
+      $('badge-nonlus').hidden = true;
+    }
+
+    if(!contactsRead){
+      contacts = [];
+      $('liste-rep').textContent = '';
+      $('suggestions').textContent = '';
+    }
+
+    if(!contactsWrite){
+      $('modal-contact').hidden = true;
+    }
+
+    if(!send){
+      $('modal-nouveau').hidden = true;
+    }
+
+    if(!conv){
+      courant = null;
+      $('fil').hidden = true;
+      $('fil-vide').hidden = false;
+    }
+
+    majCompteur();
+  }
+
+  async function chargerPermissionsSMS(){
+
+    var session = token;
+
+    if(!session) return false;
+
+    try {
+      var data = await api('/api/sms/permissions/me');
+
+      if(token !== session) return false;
+
+      if(!Array.isArray(data.permissions)){
+        throw new Error('Permissions indisponibles');
+      }
+
+      smsPageGrants = new Set(data.permissions);
+      smsPageControls();
+
+      return true;
+
+    } catch(e) {
+
+      if(token === session){
+        smsPageGrants = new Set();
+        smsPageControls();
+      }
+
+      return false;
+    }
+  }
+
+
   async function api(chemin, opts){
     opts = opts || {};
     opts.headers = Object.assign({ 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, opts.headers || {});
+    var session = token;
+    opts.cache = 'no-store';
+
     var r = await fetch(SMS + chemin, opts);
+
+    if(token !== session){
+      throw new Error('Session modifiee');
+    }
     var d = {}; try { d = await r.json(); } catch (e) {}
     if (r.status === 401) { deconnecter('Ta session a expiré. Reconnecte-toi.'); throw new Error('Session expirée'); }
-    if (!r.ok) { var err = new Error(d.error || ('Erreur ' + r.status)); err.data = d; throw err; }
+    if (!r.ok) { var err = new Error(d.error || ('Erreur ' + r.status)); err.data = d; err.status = r.status; throw err; }
     return d;
   }
 
@@ -436,7 +619,7 @@ button{cursor:pointer}
         if (!r2.ok || !d2.token) { montrerErreurLogin('Code incorrect ou expiré.'); btn.textContent = 'Valider →'; return; }
         token = d2.token;
         sessionStorage.setItem('crm_token', token);
-        sessionStorage.setItem('crm_user', JSON.stringify({ email: emailLogin, role: d2.role || 'superadmin', nom: d2.nom || '' }));
+        sessionStorage.setItem('crm_user', JSON.stringify({ email: emailLogin, role: d2.role || '', nom: d2.nom || '' }));
         reinitLogin();
         demarrer();
       } catch (e) { montrerErreurLogin('Erreur de connexion.'); btn.textContent = 'Valider →'; }
@@ -447,6 +630,35 @@ button{cursor:pointer}
     try { emailPrec = JSON.parse(sessionStorage.getItem('crm_user') || '{}').email || ''; } catch (e) {}
     sessionStorage.removeItem('crm_token'); sessionStorage.removeItem('crm_user');
     token = ''; clearInterval(minuterie); courant = null;
+
+    smsPageGrants = new Set();
+    smsPageBusy = false;
+    smsPageRefresh = false;
+
+    conversations = [];
+    contacts = [];
+
+    for(const id of [
+      'liste-conv','messages','liste-rep','suggestions',
+      'fil-nom','fil-tel','fil-avatar'
+    ]){
+      $(id).textContent = '';
+    }
+
+    for(const id of [
+      'texte','nouveau-dest','contact-id',
+      'contact-nom','contact-tel','contact-note'
+    ]){
+      $(id).value = '';
+    }
+
+    document.querySelectorAll('.modal-fond').forEach(function(e){
+      e.hidden = true;
+    });
+
+    $('fil-appeler').href = '#';
+
+    smsPageControls();
     $('app').hidden = true; $('login-screen').hidden = false;
     reinitLogin();
     if (emailPrec) $('login-email').value = emailPrec;
@@ -475,8 +687,10 @@ button{cursor:pointer}
 
   /* ── Conversations ── */
   async function chargerConversations(){
+    if(!smsPageHas('sms.read')) return;
     try {
       var d = await api('/api/sms/page/conversations');
+      if(!smsPageHas('sms.read')) return;
       conversations = d.conversations || [];
       majQuota(d.quota);
       dessinerListe();
@@ -487,6 +701,7 @@ button{cursor:pointer}
   }
   function dessinerListe(){
     var ul = $('liste-conv'); ul.textContent = '';
+    if(!smsPageHas('sms.read')) return;
     var q = $('recherche-conv').value.trim().toLowerCase();
     var liste = conversations.filter(function(c){
       if (!q) return true;
@@ -531,6 +746,15 @@ button{cursor:pointer}
     $('fil-contact').title = c ? 'Modifier le contact' : 'Ajouter au répertoire';
   }
   async function ouvrirFil(tel){
+    if(smsPageBusy ||
+       (!smsPageHas('sms.read') && !smsPageHas('sms.send'))) return;
+
+    if(courant !== tel && $('texte').value.trim()){
+      if(!confirm('Abandonner le brouillon de ce message ?')) return;
+      $('texte').value = '';
+    }
+
+    majCompteur();
     courant = tel; nbAffiches = 0;
     document.querySelectorAll('.onglet').forEach(function(x){ x.classList.toggle('actif', x.dataset.onglet === 'conv'); });
     $('vue-conv').hidden = false; $('vue-rep').hidden = true;
@@ -544,11 +768,11 @@ button{cursor:pointer}
     if (window.matchMedia('(min-width:860px)').matches) $('texte').focus();
   }
   async function chargerFil(defiler){
-    if (!courant) return;
+    if (!courant || !smsPageHas('sms.read')) return;
     var tel = courant;
     try {
       var d = await api('/api/sms/page/fil?telephone=' + encodeURIComponent(tel));
-      if (tel === courant) dessinerFil(d.messages || [], defiler);
+      if (tel === courant && smsPageHas('sms.read')) dessinerFil(d.messages || [], defiler);
     } catch (e) { notif(e.message, true); }
   }
   function dessinerFil(msgs, defiler){
@@ -622,7 +846,7 @@ button{cursor:pointer}
       note.textContent = 'Plus de 160 caractères : ce message comptera pour ' + a.seg + ' SMS.';
       note.hidden = false;
     } else note.hidden = true;
-    $('btn-envoyer').disabled = !ta.value.trim();
+    $('btn-envoyer').disabled = smsPageBusy || !smsPageHas('sms.send') || !ta.value.trim();
     ta.style.height = 'auto';
     ta.style.height = Math.min(ta.scrollHeight + 2, 160) + 'px';
   }
@@ -653,24 +877,101 @@ button{cursor:pointer}
   })();
 
   /* ── Envoi ── */
+
   $('composer').addEventListener('submit', async function(ev){
+
     ev.preventDefault();
-    var ta = $('texte'), texte = ta.value;
-    if (!texte.trim() || !courant) return;
-    $('btn-envoyer').disabled = true; $('emoji-pop').hidden = true;
-    var zone = $('messages');
-    var vide = zone.querySelector('.empty-state'); if (vide) vide.remove();
-    var temp = el('div', 'bulle sortant attente', texte);
-    var meta = el('div', 'meta'); meta.appendChild(el('span', null, 'Envoi…')); temp.appendChild(meta);
-    zone.appendChild(temp); zone.scrollTop = zone.scrollHeight;
+
+    if(smsPageBusy || !smsPageHas('sms.send')) return;
+
+    var ta = $('texte');
+    var texte = ta.value.trim();
+    var telephone = courant;
+    var session = token;
+
+    if(!texte || !telephone) return;
+
+    if(!confirm('Envoyer ce SMS ?')) return;
+
+    smsPageBusy = true;
+    ta.disabled = true;
+    $('btn-envoyer').disabled = true;
+    $('emoji-pop').hidden = true;
+
+    let ticket = null;
+
     try {
-      var d = await api('/api/sms/page/envoyer', { method: 'POST', body: JSON.stringify({ telephone: courant, message: texte }) });
-      ta.value = ''; majCompteur(); majQuota(d.quota);
-      await chargerFil(true); chargerConversations();
-    } catch (e) {
-      temp.remove(); if (e.data && e.data.quota) majQuota(e.data.quota);
-      notif('Message non envoyé : ' + e.message, true);
-      $('btn-envoyer').disabled = false;
+
+      let utilisateur = JSON.parse(
+        sessionStorage.getItem('crm_user') || '{}'
+      );
+
+      ticket = await smsIdemTicket(
+        utilisateur.email, telephone, texte
+      );
+
+      if(token !== session || !smsPageHas('sms.send')) return;
+
+      var d = await api('/api/sms/page/envoyer', {
+        method: 'POST',
+        headers: {'Idempotency-Key': ticket.key},
+        body: JSON.stringify({
+          telephone,
+          message: texte
+        })
+      });
+
+      if(d.success !== true){
+        throw new Error('Confirmation absente');
+      }
+
+      smsIdemForget(ticket);
+
+      if(courant === telephone) ta.value = '';
+
+      majQuota(d.quota);
+
+      notif('SMS accepté par le service SMS');
+
+      await chargerFil(true);
+      await chargerConversations();
+
+    } catch(e) {
+
+      if(token !== session) return;
+
+      if(ticket && e.status === 409 &&
+         e.data?.code === 'SMS_DUPLICATE' &&
+         e.data?.state === 'accepted'){
+
+        smsIdemForget(ticket);
+
+        if(courant === telephone) ta.value = '';
+
+        notif('SMS déjà accepté. Aucun nouvel envoi.');
+
+      }else if(!ticket){
+
+        notif('Protection anti-doublon indisponible. Envoi bloqué.', true);
+
+      }else if(!e.status || e.status >= 500 ||
+               e.status === 409){
+
+        notif('Envoi non confirmé. Vérification nécessaire avant un nouvel envoi.', true);
+
+      }else{
+
+        notif(e.message, true);
+
+      }
+
+    } finally {
+
+      if(token === session){
+        smsPageBusy = false;
+        ta.disabled = !smsPageHas('sms.send');
+        majCompteur();
+      }
     }
   });
 
@@ -682,6 +983,7 @@ button{cursor:pointer}
   document.addEventListener('keydown', function(ev){ if (ev.key === 'Escape') document.querySelectorAll('.modal-fond').forEach(function(f){ f.hidden = true; }); });
 
   $('btn-nouveau').addEventListener('click', function(){
+    if(!smsPageHas('sms.send')) return;
     $('nouveau-dest').value = ''; $('nouveau-erreur').textContent = ''; majSuggestions(); ouvrirModal('modal-nouveau');
   });
   function majSuggestions(){
@@ -699,6 +1001,7 @@ button{cursor:pointer}
   $('nouveau-dest').addEventListener('input', majSuggestions);
   $('form-nouveau').addEventListener('submit', function(ev){
     ev.preventDefault();
+    if(!smsPageHas('sms.send')) return;
     var saisie = $('nouveau-dest').value;
     var tel = normaliser(saisie);
     if (!tel) {
@@ -712,10 +1015,15 @@ button{cursor:pointer}
 
   /* ── Répertoire ── */
   async function chargerContacts(){
-    try { var d = await api('/api/sms/contacts'); contacts = d.contacts || []; } catch (e) {}
+    if(!smsPageHas('sms.contacts.read')){
+      contacts = [];
+      return;
+    }
+    try { var d = await api('/api/sms/contacts'); contacts = smsPageHas('sms.contacts.read') ? d.contacts || [] : []; } catch (e) {}
   }
   function dessinerRepertoire(){
     var box = $('liste-rep'); box.textContent = '';
+    if(!smsPageHas('sms.contacts.read')) return;
     var q = $('recherche-rep').value.trim().toLowerCase();
     var liste = contacts.filter(function(c){ return !q || c.nom.toLowerCase().indexOf(q) >= 0 || c.telephone.indexOf(q.replace(/[^\d+]/g, '') || '§') >= 0 || (c.note || '').toLowerCase().indexOf(q) >= 0; });
     if (!liste.length) {
@@ -734,7 +1042,13 @@ button{cursor:pointer}
       bEcrire.addEventListener('click', function(){ ouvrirFil(c.telephone); });
       var bModif = el('button', 'btn-secondary', '✏️'); bModif.type = 'button'; bModif.title = 'Modifier'; bModif.setAttribute('aria-label', 'Modifier ' + c.nom);
       bModif.addEventListener('click', function(){ ouvrirContact(c); });
-      act.appendChild(bEcrire); act.appendChild(bModif); row.appendChild(act);
+      if(smsPageHas('sms.read') || smsPageHas('sms.send')){
+        act.appendChild(bEcrire);
+      }
+
+      if(smsPageHas('sms.contacts.write')){
+        act.appendChild(bModif);
+      } row.appendChild(act);
       if (c.note) row.appendChild(el('div', 'note', c.note));
       box.appendChild(row);
     });
@@ -743,6 +1057,7 @@ button{cursor:pointer}
   $('btn-ajout-contact').addEventListener('click', function(){ ouvrirContact({}); });
 
   function ouvrirContact(c){
+    if(!smsPageHas('sms.contacts.write')) return;
     $('contact-id').value = c.id || '';
     $('contact-nom').value = c.nom || '';
     $('contact-tel').value = c.telephone ? fmtTel(c.telephone) : '';
@@ -754,6 +1069,7 @@ button{cursor:pointer}
   }
   $('form-contact').addEventListener('submit', async function(ev){
     ev.preventDefault();
+    if(!smsPageHas('sms.contacts.write')) return;
     var tel = normaliser($('contact-tel').value);
     if (!$('contact-nom').value.trim()) { $('contact-erreur').textContent = 'Le nom est obligatoire.'; return; }
     if (!tel) { $('contact-erreur').textContent = 'Numéro invalide. Exemples : 514 555-1234 ou +33 6 12 34 56 78.'; return; }
@@ -764,6 +1080,7 @@ button{cursor:pointer}
     } catch (e) { $('contact-erreur').textContent = e.message; }
   });
   $('btn-suppr-contact').addEventListener('click', async function(){
+    if(!smsPageHas('sms.contacts.write')) return;
     var id = $('contact-id').value;
     if (!id || !confirm('Supprimer ce contact du répertoire ? Les messages échangés sont conservés.')) return;
     try {
@@ -774,6 +1091,7 @@ button{cursor:pointer}
   });
 
   $('btn-importer').addEventListener('click', async function(){
+    if(!smsPageHas('sms.import')) return;
     var b = $('btn-importer'); b.disabled = true; b.textContent = 'Récupération en cours…';
     try {
       var d = await api('/api/sms/page/importer', { method: 'POST' });
@@ -784,19 +1102,57 @@ button{cursor:pointer}
   });
 
   /* ── Démarrage ── */
+
+  async function actualiserPageSMS(){
+
+    if(!token || smsPageRefresh) return;
+
+    var session = token;
+    smsPageRefresh = true;
+
+    try {
+
+      if(!await chargerPermissionsSMS()) return;
+
+      if(token !== session) return;
+
+      await chargerContacts();
+      await chargerConversations();
+
+      if(courant) await chargerFil(false);
+
+    } finally {
+
+      if(token === session) smsPageRefresh = false;
+    }
+  }
+
   async function demarrer(){
-    $('login-screen').hidden = true; $('app').hidden = false;
-    await chargerContacts();
-    await chargerConversations();
+
     clearInterval(minuterie);
+
+    smsPageGrants = new Set();
+    smsPageControls();
+
+    $('login-screen').hidden = true;
+    $('app').hidden = false;
+
+    await actualiserPageSMS();
+
+    if(!token) return;
+
     minuterie = setInterval(function(){
-      if (document.hidden || !token) return;
-      chargerConversations(); if (courant) chargerFil(false);
+      if(!document.hidden && token) actualiserPageSMS();
     }, 15000);
   }
-  document.addEventListener('visibilitychange', function(){
-    if (!document.hidden && token) { chargerConversations(); if (courant) chargerFil(false); }
-  });
+
+  document.addEventListener(
+    'visibilitychange',
+    function(){
+      if(!document.hidden && token) actualiserPageSMS();
+    }
+  );
+
   majCompteur();
   if (token) demarrer(); else $('login-screen').hidden = false;
 })();

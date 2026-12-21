@@ -289,6 +289,7 @@
 
 <button class="btn-login" onclick="login()"><span id="login-btn-text">Connexion →</span></button>
     <div class="login-error" id="login-error"></div>
+    <button type="button" class="btn-secondary" id="register-btn" style="margin-top:12px;width:100%" onclick="inscriptionCapturAir()">Créer un compte</button>
   </div>
 </div>
 
@@ -309,6 +310,7 @@
       <a class="nav-item" onclick="showPage('factures')" href="#"><span class="nav-icon">📄</span> Factures <span class="nav-badge" id="badge-factures">0</span></a>
       <div class="nav-section" id="nav-admin-section" style="display:none;">Admin</div>
       <a class="nav-item" id="nav-utilisateurs" style="display:none;" onclick="showPage('utilisateurs')" href="#"><span class="nav-icon">👥</span> Utilisateurs</a>
+      <a class="nav-item" id="nav-permissions-sms" style="display:none" onclick="showPage('sms-permissions')" href="#"><span class="nav-icon">🔒</span> Permissions SMS</a>
       <a class="nav-item" id="nav-courtiers" style="display:none;" onclick="showPage('courtiers')" href="#"><span class="nav-icon">🏢</span> Courtiers</a>
       <a class="nav-item" id="nav-correspondances" style="display:none;" onclick="showPage('correspondances')" href="#"><span class="nav-icon">✉️</span> Correspondances</a>
       <a class="nav-item" id="nav-prospection" style="display:none;" onclick="showPage('prospection')" href="#"><span class="nav-icon">🔍</span> Prospection</a>
@@ -358,7 +360,7 @@
       <div class="pipeline-title">📊 Pipeline commercial — Flux complet</div>
       <div class="pipeline" id="pipeline-kanban"></div>
     <!-- SMS EN ATTENTE -->
-<div style="margin-top:24px;">
+<div id="sms-queue-section" style="display:none;margin-top:24px;">
   <div style="font-family:'Syne',sans-serif;font-size:16px;font-weight:700;color:var(--navy);margin-bottom:12px;display:flex;align-items:center;gap:10px;">
     📱 SMS en attente d'approbation
     <span id="badge-sms" style="background:var(--orange);color:white;font-size:11px;padding:2px 8px;border-radius:100px;font-weight:600;">0</span>
@@ -656,7 +658,7 @@
               <button class="btn-secondary" onclick="ouvrirAgenda()" style="border-color:#27AE60;color:#27AE60;">📅 Ouvrir agenda</button>
               <button class="btn-secondary" id="btn-confirmer-soum" onclick="envoyerConfirmationVisite()" style="border-color:var(--blue);color:var(--blue);">📅 Confirmer visite</button>
               <button class="btn-secondary" onclick="ouvrirWhatsAppRappel()" style="border-color:#25D366;color:#25D366;">💬 WhatsApp RDV</button>
-              <button class="btn-secondary" onclick="ouvrirModalSMS(currentLead?.id)" style="border-color:var(--blue);color:var(--blue);">📱 SMS</button>
+              <button class="btn-secondary" id="sms-manual-open" onclick="ouvrirModalSMS(currentLead?.id)" style="display:none;border-color:var(--blue);color:var(--blue);">📱 SMS</button>
               <button class="btn-secondary" id="btn-rappel-soum" onclick="envoyerRappelVisite()" style="border-color:#E67E22;color:#E67E22;">⏰ Rappel 24h</button>
             </div>
           </div>
@@ -909,6 +911,35 @@
         </table>
       </div>
     </div>
+
+    
+<div class="page" id="page-sms-permissions">
+  <div class="table-wrap" style="padding:20px;margin-bottom:16px">
+    <h2>Gestion des autorisations SMS</h2>
+    <p style="margin:12px 0;color:var(--gray)">Superadmin : tous les droits. Les changements de droits révoquent les sessions concernées.</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+      <label>Configuration <select id="sms-perm-mode" onchange="smsPermTargets()"><option value="role">Par rôle</option><option value="user">Par utilisateur</option></select></label>
+      <label>Cible <select id="sms-perm-target" onchange="smsPermRender()"></select></label>
+      <button class="btn-secondary" onclick="smsPermLoad()">Actualiser</button>
+    </div>
+    <p id="sms-perm-status" role="status" style="margin:12px 0"></p>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Permission</th><th>Droit du rôle</th><th>Configuration</th><th>Droit effectif</th><th>Action</th></tr></thead>
+      <tbody id="sms-perm-rows"></tbody>
+    </table>
+  </div>
+  <h3 style="margin:24px 0 12px">Journal des modifications</h3>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Date</th><th>Administrateur</th><th>Cible</th><th>Permission</th><th>Ancien droit</th><th>Nouveau droit</th></tr></thead>
+      <tbody id="sms-perm-audit"></tbody>
+    </table>
+  </div>
+</div>
+
+
 
     <!-- PROSPECTION -->
     <!-- ══ PAGE OUTLOOK CAPTURAIR ══ -->
@@ -1910,7 +1941,7 @@ async function login(){
     try{
       const r=await fetch('https://capturair-carnet.tumarchessurlatete.workers.dev/api/carnet/auth/init',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:loginEmail,pin:loginPin})});
       const d=await r.json();
-      if(!r.ok||!d.success){showLoginErr('Email ou PIN incorrect.');btn.textContent='Connexion →';return;}
+      if(!r.ok||!d.success){showLoginErr(d.error||'Email ou PIN incorrect.');btn.textContent='Connexion →';return;}
       loginStep=2;
       document.getElementById('field-pin').style.display='none';
       document.getElementById('login-email').closest('.login-field').style.display='none';
@@ -1941,11 +1972,11 @@ async function login(){
     if(!otp){showLoginErr('Entrez le code reçu.');return;}
     btn.innerHTML='<span class="spinner"></span>';
     try{
-      const r=await fetch('https://capturair-carnet.tumarchessurlatete.workers.dev/api/carnet/auth/otp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:loginEmail,otp,methode:loginMethode})});
+      const r=await fetch('https://capturair-carnet.tumarchessurlatete.workers.dev/api/carnet/auth/otp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:loginEmail,otp,methode:loginMethode,pin:loginMethode==='totp'?loginPin:undefined})});
       const d=await r.json();
       if(!r.ok||!d.token){showLoginErr('Code incorrect ou expiré.');btn.textContent='Valider →';return;}
-      authToken=d.token;
-      currentUser={email:loginEmail,role:d.role||'superadmin',nom:d.nom||''};
+      authToken=d.token;loginPin='';
+      currentUser={email:loginEmail,role:d.role||'utilisateur',nom:d.nom||''};
       sessionStorage.setItem('crm_token',authToken);
       sessionStorage.setItem('crm_user',JSON.stringify(currentUser));
       document.getElementById('login-screen').style.display='none';
@@ -1960,8 +1991,30 @@ async function login(){
     }catch(e){showLoginErr('Erreur de connexion.');btn.textContent='Valider →';}
   }
 }
+let registrationChallenge=null;
+async function inscriptionCapturAir(){
+  if(loginStep!==1)return;
+  const email=document.getElementById('login-email').value.trim().toLowerCase();
+  const pin=document.getElementById('login-pin').value.trim();
+  if(!email||!/^\d{6}$/.test(pin)){showLoginErr('Inscription : courriel et PIN de 6 chiffres requis.');return;}
+  const btn=document.getElementById('register-btn');btn.disabled=true;
+  try{
+    const endpoint='https://capturair-carnet.tumarchessurlatete.workers.dev/api/carnet/auth/verify';
+    const send=async body=>{const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw new Error(d.error||'Inscription refusée');return d;};
+    if(!registrationChallenge||registrationChallenge.email!==email){
+      const d=await send({action:'start',email});registrationChallenge={email,id:d.challenge_id};
+    }
+    const otp=prompt('Code à six chiffres reçu par courriel');
+    if(otp===null)return;
+    const d=await send({action:'confirm',email,pin,otp,challenge_id:registrationChallenge.id});
+    registrationChallenge=null;
+    document.getElementById('login-pin').value='';
+    showLoginErr('Courriel vérifié. Compte en attente d’approbation du superadmin.');
+  }catch(e){showLoginErr(e.message);if(/expiré|épuisées/.test(e.message))registrationChallenge=null;}
+  finally{btn.disabled=false;}
+}
 function showLoginErr(m){const e=document.getElementById('login-error');e.textContent=m;e.style.display='block';}
-function logout(){sessionStorage.clear();authToken='';currentUser=null;document.getElementById('app').classList.remove('visible');document.getElementById('login-screen').style.display='flex';loginStep=1;document.getElementById('login-email').disabled=false;document.getElementById('login-pin').type='password';document.getElementById('login-btn-text').textContent='Connexion →';}
+function logout(){smsResetAccess();smsPermReset();sessionStorage.clear();authToken='';currentUser=null;document.getElementById('app').classList.remove('visible');document.getElementById('login-screen').style.display='flex';loginStep=1;document.getElementById('login-email').disabled=false;document.getElementById('login-pin').type='password';document.getElementById('login-btn-text').textContent='Connexion →';}
 
 function reconnecterSession(){
   closeModal('modal-session-expiree');
@@ -1993,7 +2046,11 @@ async function initApp(){
   document.getElementById('sidebar-name').textContent=nom;
   document.getElementById('sidebar-role').textContent=currentUser?.role||'utilisateur';
   document.getElementById('sidebar-avatar').textContent=nom[0].toUpperCase();
-  const isSuper=currentUser?.role==='superadmin'||currentUser?.email==='mohand.aidi@mohand.ca'||currentUser?.email==='aidimohand@gmail.com';
+  const isSuper=currentUser?.role==='superadmin';
+  for (const id of ['nav-admin-section','nav-utilisateurs','nav-courtiers','nav-correspondances','nav-prospection','nav-permissions-sms']) {
+    document.getElementById(id).style.display='none';
+  }
+  document.getElementById('nav-permissions-sms').style.display=isSuper?'flex':'none';
   if(isSuper){
     document.getElementById('nav-admin-section').style.display='block';
     document.getElementById('nav-utilisateurs').style.display='flex';
@@ -2006,6 +2063,7 @@ async function initApp(){
   await Promise.all([chargerLeads(),chargerSoumissions(),chargerFactures(),chargerProjets(),chargerUtilisateurs()]);
   renderDashboard();
   peuplerAssignes();
+  if(await chargerSMSQueue()) smsStartPolling();
 }
 
 // ══ API ═══════════════════════════════════════════════════════════════
@@ -2024,7 +2082,7 @@ async function apiGet(p){if(!authToken){return{};}if(verifierTokenExpire()){sess
 async function apiPost(p,b){if(!authToken){return{};}if(verifierTokenExpire()){sessionExpired();return{};}try{const r=await fetch(`${API}${p}`,{method:'POST',headers:hdrs(),body:JSON.stringify(b)});if(r.status===401){sessionExpired();return{};}return r.json();}catch(e){console.error('apiPost error:',e);return{};}}
 async function apiPut(p,b){if(!authToken){return{};}if(verifierTokenExpire()){sessionExpired();return{};}try{const r=await fetch(`${API}${p}`,{method:'PUT',headers:hdrs(),body:JSON.stringify(b)});if(r.status===401){sessionExpired();return{};}return r.json();}catch(e){console.error('apiPut error:',e);return{};}}
 async function apiDelete(p){if(!authToken){return{};}if(verifierTokenExpire()){sessionExpired();return{};}try{const r=await fetch(`${API}${p}`,{method:'DELETE',headers:hdrs()});if(r.status===401){sessionExpired();return{};}return r.json();}catch(e){console.error('apiDelete error:',e);return{};}}
-function sessionExpired(){const t=sessionStorage.getItem('crm_token');if(!t)return;if(!document.getElementById('app').classList.contains('visible'))return;document.getElementById('modal-session-expiree').classList.add('active');}
+function sessionExpired(){smsResetAccess();const t=sessionStorage.getItem('crm_token');if(!t)return;if(!document.getElementById('app').classList.contains('visible'))return;document.getElementById('modal-session-expiree').classList.add('active');}
 
 async function chargerLeads(){try{const d=await apiGet('/api/crm/leads');if(d.leads!==undefined)leads=d.leads||[];document.getElementById('badge-leads').textContent=leads.filter(l=>l.statut!=='Fermé').length;}catch(e){console.error('chargerLeads',e);}}
 async function chargerSoumissions(){try{const d=await apiGet('/api/crm/soumissions');if(d.soumissions!==undefined)soumissions=d.soumissions||[];document.getElementById('badge-soumissions').textContent=soumissions.filter(s=>s.statut==='BROUILLON').length;}catch(e){console.error('chargerSoumissions',e);}}
@@ -2321,6 +2379,7 @@ async function oFiltreSauvegarder(){
 
 // ══ NAVIGATION ════════════════════════════════════════════════════════
 function showPage(page){
+  if(page==='sms-permissions' && currentUser?.role!=='superadmin') return;
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
   document.getElementById(`page-${page}`)?.classList.add('active');
@@ -2332,6 +2391,10 @@ function showPage(page){
   if(page==='projets-list')renderProjetsList();
   if(page==='factures')renderFactures();
   if(page==='utilisateurs')renderUtilisateurs();
+  if(page==='sms-permissions') {
+    document.getElementById('topbar-title').textContent='Permissions SMS';
+    smsPermLoad();
+  }
   if(page==='courtiers')chargerCourtiers();
   if(page==='correspondances')initCorrespondances();
   if(page==='prospection')initProspection();
@@ -2957,9 +3020,28 @@ function renderFactures(){
   }).join('');
 }
 function renderUtilisateurs(){
-  const tbody=document.getElementById('utilisateurs-tbody');
-  if(!utilisateurs.length){tbody.innerHTML=`<tr><td colspan="5"><div class="empty-state"><div>Aucun utilisateur</div></div></td></tr>`;return;}
-  tbody.innerHTML=utilisateurs.map(u=>`<tr><td><strong>${u.nom||'—'}</strong></td><td>${u.email}</td><td><span style="color:${u.role==='superadmin'?'#E67E22':u.role==='admin'?'#1A8FD1':'#6B7C93'};font-weight:600;font-size:12px;">${u.role}</span></td><td>${u.actif?'<span style="color:var(--green);">✅</span>':'<span style="color:var(--red);">❌</span>'}</td><td>${u.role==='superadmin'?'—':`<button class="btn-danger" style="padding:5px 10px;font-size:11px;" onclick="supprimerUtilisateur('${u.id}')">Supprimer</button>`}</td></tr>`).join('');
+  const tbody=document.getElementById('utilisateurs-tbody');tbody.replaceChildren();
+  if(!utilisateurs.length){const tr=tbody.insertRow(),td=tr.insertCell();td.colSpan=5;td.textContent='Aucun utilisateur';return;}
+  for(const u of utilisateurs){
+    const tr=tbody.insertRow();
+    for(const value of [u.nom||'—',u.email,u.role,u.role==='en_attente'?'En attente':Number(u.actif)===1?'Actif':'Inactif'])tr.insertCell().textContent=value;
+    const actions=tr.insertCell();
+    if(currentUser?.role!=='superadmin')continue;
+    const button=document.createElement('button');button.className='btn-secondary';
+    button.textContent=u.role==='en_attente'?'Approuver':'Modifier';
+    button.onclick=()=>modifierDroitsUtilisateur(u);actions.appendChild(button);
+    if(u.role!=='superadmin'){const del=document.createElement('button');del.className='btn-secondary';del.textContent='Supprimer';del.onclick=()=>supprimerUtilisateur(u.id);actions.appendChild(del);}
+  }
+}
+async function modifierDroitsUtilisateur(u){
+  const roles=['utilisateur','pilote','admin','admin_pilote','admin_client','superadmin','en_attente'];
+  const role=prompt('Rôle autorisé : '+roles.join(', '),u.role==='en_attente'?'utilisateur':u.role);
+  if(role===null)return;if(!roles.includes(role)){showNotif('Rôle invalide','error');return;}
+  const actif=role==='en_attente'?false:confirm('Activer ce compte ? Annuler = compte inactif.');
+  if(!confirm('Confirmer : '+u.email+' → '+role+' / '+(actif?'actif':'inactif')+' ?'))return;
+  const d=await apiPut('/api/crm/utilisateurs/'+encodeURIComponent(u.id),{nom:u.nom,role,actif});
+  if(d.success){showNotif('Permissions enregistrées','success');await chargerUtilisateurs();renderUtilisateurs();}
+  else showNotif(d.error||'Modification refusée','error');
 }
 
 // ══ MODALS & CRÉATION ═════════════════════════════════════════════════
@@ -3510,7 +3592,7 @@ document.addEventListener('click',e=>{
 });
 
 // ══ PROSPECTION ═══════════════════════════════════════════════════════
-const PROSP_URL = 'https://prospection.capturair.com';
+const PROSP_URL = API + '/api/crm/prospection-acer';
 let prospSchedulerActif = false;
 let prospSchedulerJour = 6;
 let prospSchedulerHeure = 20;
@@ -3663,47 +3745,43 @@ async function epAnnuler(id){
   if(d.success){showNotif('🚫 Envoi programmé annulé','success');epCharger();}
 }
 
+
+
+async function prospRequest(path, method='GET'){
+  return fetch(PROSP_URL + path, {
+    method,
+    cache:'no-store',
+    headers:{Authorization:`Bearer ${authToken}`}
+  });
+}
+
 async function initProspection(){
-  await prospVerifierStatut(); statsCharger(); relInit(); epCharger(); repChargerBadge();
-  prospChargerJobs();
+  prospSchedulerActif=false;
+  statsCharger(); relInit(); epCharger(); repChargerBadge();
   prospMajSchedulerUI();
   prospCalculerProchain();
-  // Charger prefs scheduler
-  try{
-    const s = localStorage.getItem('prosp_scheduler');
-    if(s){
-      const p = JSON.parse(s);
-      prospSchedulerActif = p.actif||false;
-      prospSchedulerJour = p.jour??6;
-      prospSchedulerHeure = p.heure??20;
-      document.getElementById('prosp-scheduler-jour').value = prospSchedulerJour;
-      document.getElementById('prosp-scheduler-heure').value = prospSchedulerHeure;
-      prospMajSchedulerUI();
-      prospCalculerProchain();
-    }
-  }catch(e){}
+  await prospVerifierStatut();
+  await prospChargerJobs();
 }
 
 async function prospVerifierStatut(){
   const dot=document.getElementById('prosp-statut-dot');
   const texte=document.getElementById('prosp-statut-texte');
+
   try{
-    const r=await fetch(`${PROSP_URL}/api/statut`,{signal:AbortSignal.timeout(5000)});
-    if(r.ok){
-      dot.style.background='var(--green)';
-      texte.textContent='✅ Serveur en ligne';
-      prospRenderGroupes();
-    }else{
-      dot.style.background='var(--red)';
-      texte.textContent='❌ Serveur hors ligne';
-      prospRenderGroupes();
-    }
-  }catch(e){
+    const r=await prospRequest('/statut');
+    dot.style.background=r.ok?'var(--green)':'var(--red)';
+    texte.textContent=r.ok
+      ?'Serveur Acer en ligne'
+      :`Prospection indisponible (HTTP ${r.status})`;
+  }catch{
     dot.style.background='var(--red)';
-    texte.textContent='❌ Serveur inaccessible — démarrez capturair_serveur.bat';
-    prospRenderGroupes();
+    texte.textContent='Serveur Acer inaccessible';
   }
+
+  prospRenderGroupes();
 }
+
 
 function prospRenderGroupes(){
   const INFOS={
@@ -3728,71 +3806,197 @@ function prospRenderGroupes(){
   }).join('');
 }
 
+
 async function prospLancer(groupe){
-  if(!confirm(`Lancer la prospection ${groupe.toUpperCase()} ?\n\nCela peut prendre 30-60 minutes.`))return;
-  prospTerminalLog(`🚀 Lancement — ${groupe.toUpperCase()}`,'info');
+  if(!confirm(`Lancer la prospection ${groupe.toUpperCase()} ?`))return;
+
   try{
-    const r=await fetch(`${PROSP_URL}/api/lancer/${groupe}`,{method:'POST'});
+    const r=await prospRequest('/lancer/'+groupe,'POST');
     const d=await r.json();
-    if(d.ok){
-      prospTerminalLog(`✅ Job démarré — ID: ${d.job_id}`,'success');
-      prospChargerJobs();
-      setTimeout(()=>prospConnecterSSE(d.job_id),500);
-    }else{
-      prospTerminalLog(`❌ Erreur: ${d.error}`,'error');
+
+    if(!r.ok || !d.ok){
+      throw new Error(d.error || `HTTP ${r.status}`);
     }
+
+    prospTerminalLog('Prospection demarree','success');
+
+    await prospChargerJobs();
+    prospConnecterSSE(d.job_id);
+
   }catch(e){
-    prospTerminalLog('❌ Serveur inaccessible — démarrez capturair_serveur.bat','error');
+    prospTerminalLog(e.message,'error');
   }
 }
 
 function prospConnecterSSE(jobId){
+  if(!/^[0-9a-f]{32}$/.test(jobId))return;
+
   if(prospSSESource)prospSSESource.close();
-  prospTerminalLog(`📡 Connexion SSE — job ${jobId}`,'info');
-  prospSSESource=new EventSource(`${PROSP_URL}/api/stream/${jobId}`);
-  prospSSESource.onmessage=(e)=>{
+
+  let actif=true;
+  let index=0;
+  let timer;
+  const session=authToken;
+
+  prospSSESource={
+    close(){
+      actif=false;
+      clearTimeout(timer);
+    }
+  };
+
+  async function lire(){
+
+    if(!actif || session!==authToken)return;
+
     try{
-      const d=JSON.parse(e.data);
-      if(d.ping)return;
-      if(d.log&&d.log!=='__DONE__')prospTerminalLog(d.log,'log');
-      if(d.statut){
-        prospTerminalLog(`\n✅ Terminé — ${d.nb_resultats} contacts exportés`,'success');
-        prospChargerJobs();
-        prospSSESource.close();
+      const r=await prospRequest('/logs/'+jobId);
+
+      if(!r.ok)throw new Error(`HTTP ${r.status}`);
+
+      const d=await r.json();
+
+      if(!actif || session!==authToken)return;
+
+      const logs=Array.isArray(d.logs)?d.logs:[];
+
+      for(const ligne of logs.slice(index)){
+        prospTerminalLog(String(ligne),'log');
       }
-    }catch(err){}
-  };
-  prospSSESource.onerror=()=>{
-    prospTerminalLog('⚠️ Connexion SSE perdue','warning');
-    prospSSESource.close();
-  };
+
+      index=logs.length;
+
+      if(['termine','erreur'].includes(d.statut)){
+        actif=false;
+
+        prospTerminalLog(
+          d.statut==='termine'
+            ?'Prospection terminee'
+            :'Prospection interrompue',
+          d.statut==='termine'?'success':'error'
+        );
+
+        await prospChargerJobs();
+        return;
+      }
+
+      timer=setTimeout(lire,3000);
+
+    }catch(e){
+      actif=false;
+      prospTerminalLog(e.message,'error');
+    }
+  }
+
+  lire();
+}
+
+async function prospTelecharger(jobId, fichier){
+
+  if(!/^[0-9a-f]{32}$/.test(jobId))return;
+
+  if(!/^CapturAir_Prospection_(groupe[1-4]|GLOBAL)\.xlsx$/.test(fichier)){
+    return;
+  }
+
+  try{
+    const r=await prospRequest(
+      '/telecharger/'+jobId+'/'+fichier
+    );
+
+    if(!r.ok)throw new Error(`HTTP ${r.status}`);
+
+    const blob=await r.blob();
+    const url=URL.createObjectURL(blob);
+
+    const a=document.createElement('a');
+    a.href=url;
+    a.download=fichier;
+
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+
+  }catch(e){
+    prospTerminalLog(e.message,'error');
+  }
 }
 
 async function prospChargerJobs(){
+
+  const container=document.getElementById('prosp-jobs-list');
+
+  if(!container)return;
+
+  const session=authToken;
+
   try{
-    const r=await fetch(`${PROSP_URL}/api/jobs`);
+    const r=await prospRequest('/jobs');
+
+    if(!r.ok)throw new Error(`HTTP ${r.status}`);
+
     const d=await r.json();
-    const jobs=d.jobs||[];
-    const container=document.getElementById('prosp-jobs-list');
-    if(!container)return;
-    if(!jobs.length){container.innerHTML='<div style="text-align:center;color:var(--gray);padding:20px;">Aucun job</div>';return;}
-    const statutColors={en_cours:'var(--orange)',termine:'var(--green)',erreur:'var(--red)',demarrage:'var(--blue)'};
-    const statutEmoji={en_cours:'⏳',termine:'✅',erreur:'❌',demarrage:'🔄'};
-    container.innerHTML=jobs.slice(0,5).map(j=>`
-      <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);">
-        <span style="font-size:16px;">${statutEmoji[j.statut]||'⚙️'}</span>
-        <div style="flex:1;">
-          <div style="font-size:12px;font-weight:600;color:var(--navy);">${j.groupe.toUpperCase()}</div>
-          <div style="font-size:10px;color:var(--gray);">${j.debut?.slice(11,19)||''} · ${j.nb_resultats} contacts</div>
-        </div>
-        <span style="font-size:11px;font-weight:600;color:${statutColors[j.statut]||'var(--gray)'};">${j.statut}</span>
-        ${j.statut==='en_cours'?`<button onclick="prospConnecterSSE('${j.job_id}')" class="btn-secondary" style="padding:4px 8px;font-size:10px;">📡 Logs</button>`:''}
-      </div>`).join('');
+
+    if(session!==authToken)return;
+
+    container.replaceChildren();
+
+    for(const j of (d.jobs||[])){
+
+      const ligne=document.createElement('div');
+
+      ligne.style.cssText=
+        'display:flex;gap:10px;align-items:center;'+
+        'flex-wrap:wrap;padding:12px 0;'+
+        'border-bottom:1px solid var(--border)';
+
+      const info=document.createElement('span');
+      info.style.flex='1';
+
+      info.textContent=
+        `${j.groupe} — ${j.statut} — ${j.nb_resultats||0} lignes`;
+
+      ligne.appendChild(info);
+
+      if(j.statut==='en_cours'){
+        const bouton=document.createElement('button');
+        bouton.textContent='Journaux';
+        bouton.className='btn-secondary';
+        bouton.onclick=()=>prospConnecterSSE(j.job_id);
+        ligne.appendChild(bouton);
+      }
+
+      if(j.statut==='termine'){
+        for(const fichier of (j.fichiers||[])){
+          const bouton=document.createElement('button');
+
+          bouton.textContent='Excel : '+fichier;
+          bouton.className='btn-secondary';
+
+          bouton.onclick=()=>prospTelecharger(
+            j.job_id,fichier
+          );
+
+          ligne.appendChild(bouton);
+        }
+      }
+
+      container.appendChild(ligne);
+    }
+
+    if(!container.children.length){
+      container.textContent='Aucune prospection';
+    }
+
   }catch(e){
-    const c=document.getElementById('prosp-jobs-list');
-    if(c)c.innerHTML='<div style="color:var(--gray);font-size:12px;padding:10px;">Serveur hors ligne</div>';
+    if(session===authToken){
+      container.textContent='Historique indisponible : '+e.message;
+    }
   }
 }
+
 
 function prospTerminalLog(msg,type='log'){
   const term=document.getElementById('prosp-terminal');
@@ -3810,12 +4014,16 @@ function prospViderTerminal(){
   if(t)t.innerHTML='<div style="color:rgba(58,171,239,0.4);">$ Terminal vidé</div>';
 }
 
+
 function prospToggleScheduler(){
-  prospSchedulerActif=!prospSchedulerActif;
+  prospSchedulerActif=false;
   prospMajSchedulerUI();
-  prospCalculerProchain();
-  prospSauverScheduler();
+  prospTerminalLog(
+    'Planification automatique non activee',
+    'warning'
+  );
 }
+
 
 function prospMajSchedulerUI(){
   const toggle=document.getElementById('prosp-scheduler-toggle');
@@ -4507,66 +4715,356 @@ function corrUtiliserTemplate(id){
 }
 // ══ SMS — FILE D'ATTENTE ET APPROBATION ══════════════════════════════
 const SMS_WORKER = 'https://capturair-sms.tumarchessurlatete.workers.dev';
-let smsQueue = [];
+var smsQueue = [];
 
-async function chargerSMSQueue() {
-  try {
-    const r = await fetch(`${SMS_WORKER}/api/sms/queue`, { headers: hdrs() });
-    const d = await r.json();
-    smsQueue = d.queue || [];
-    renderSMSQueue();
-    const badge = document.getElementById('badge-sms');
-    if (badge) badge.textContent = smsQueue.length;
-  } catch(e) { console.error('SMS queue error:', e); }
-}
-
-function renderSMSQueue() {
-  const container = document.getElementById('sms-queue-container');
-  if (!container) return;
-  if (!smsQueue.length) {
-    container.innerHTML = '<div style="text-align:center;padding:20px;color:var(--gray);font-size:13px;">✅ Aucun SMS en attente</div>';
-    return;
+let smsPermData = null;
+let smsPermBusy = false;
+let smsPermSeq = 0;
+const smsPermLabels = {
+  'sms.read':'Consulter les SMS',
+  'sms.history':'Consulter le journal des envois',
+  'sms.contacts.read':'Consulter les contacts',
+  'sms.contacts.write':'Gérer les contacts',
+  'sms.prepare':'Préparer un SMS',
+  'sms.approve':'Approuver et envoyer',
+  'sms.send':'Envoyer directement',
+  'sms.delete':'Supprimer un SMS en attente',
+  'sms.import':'Importer l’historique Twilio'
+};
+const smsPermRoleLabels = {admin:'Administrateur',admin_pilote:'Admin pilote',admin_client:'Admin client',pilote:'Pilote',utilisateur:'Utilisateur'};
+const smsPermDecisionLabels = {allow:'Autorisé',deny:'Refusé',inherit:'Hériter du rôle'};
+function smsPermReset() {
+  smsPermSeq++;
+  smsPermData=null;
+  smsPermBusy=false;
+  document.getElementById('nav-permissions-sms').style.display='none';
+  for(const id of ['sms-perm-rows','sms-perm-audit','sms-perm-target','sms-perm-status']) {
+    document.getElementById(id).replaceChildren();
   }
-  container.innerHTML = smsQueue.map(s => `
-    <div style="background:white;border:1px solid var(--border);border-radius:12px;padding:16px 20px;margin-bottom:10px;">
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-        <span style="font-size:11px;background:rgba(230,126,34,0.15);color:var(--orange);padding:2px 8px;border-radius:100px;font-weight:600;">${s.type||'manuel'}</span>
-        <span style="font-size:12px;color:var(--gray);">${s.telephone}</span>
-        <span style="font-size:11px;color:var(--gray);margin-left:auto;">${new Date(s.created_at).toLocaleString('fr-CA')}</span>
-      </div>
-      <textarea id="sms-msg-${s.id}" style="width:100%;background:var(--offwhite);border:1px solid var(--border);border-radius:8px;padding:10px;font-size:13px;font-family:'DM Sans',sans-serif;resize:vertical;min-height:70px;">${s.message}</textarea>
-      <div style="display:flex;gap:8px;margin-top:10px;">
-        <button class="btn-primary" onclick="approuverSMS('${s.id}')" style="background:var(--green);">✅ Envoyer</button>
-        <button class="btn-danger" onclick="supprimerSMSQueue('${s.id}')">🗑️ Supprimer</button>
-      </div>
-    </div>
-  `).join('');
+}
+function smsPermStatus(message) { document.getElementById('sms-perm-status').textContent=message; }
+function smsPermCurrent(session, seq) { return authToken===session && smsPermSeq===seq && currentUser?.role==='superadmin'; }
+async function smsPermLoad(message='') {
+  if(currentUser?.role!=='superadmin'||!authToken) {smsPermReset();return;}
+  const session=authToken, seq=++smsPermSeq;
+  smsPermData=null;
+  document.getElementById('sms-perm-rows').replaceChildren();
+  document.getElementById('sms-perm-audit').replaceChildren();
+  smsPermStatus('Chargement des permissions...');
+  try {
+    const response=await fetch(SMS_WORKER+'/api/sms/permissions',{headers:hdrs(),cache:'no-store'});
+    if(!smsPermCurrent(session,seq)) return;
+    if(response.status===401){smsPermReset();sessionExpired();return;}
+    if(!response.ok){smsPermReset();smsPermStatus('Accès aux permissions refusé.');return;}
+    const data=await response.json();
+    if(!smsPermCurrent(session,seq)) return;
+    smsPermData=data;
+    smsPermTargets();smsPermAudit();
+    smsPermStatus(message||'Permissions actualisées.');
+  } catch {
+    if(smsPermCurrent(session,seq)) smsPermStatus('Impossible de joindre le service SMS.');
+  }
+}
+function smsPermTargets() {
+  if(!smsPermData) return;
+  const mode=document.getElementById('sms-perm-mode').value;
+  const select=document.getElementById('sms-perm-target');
+  const precedent=select.value;
+  select.replaceChildren();
+  if(mode==='role') {
+    for(const role of smsPermData.roles) select.add(new Option(smsPermRoleLabels[role]||role,role));
+  } else {
+    for(const user of smsPermData.utilisateurs) {
+      if(user.role==='superadmin') continue;
+      select.add(new Option((user.nom||user.email)+' — '+user.role+(Number(user.actif)===1?'':' — Inactif'),user.id));
+    }
+  }
+  if([...select.options].some(o=>o.value===precedent)) select.value=precedent;
+  smsPermRender();
+}
+function smsPermDecision(type,cible,permission) {
+  const ligne=smsPermData.permissions.find(p=>p.subject_type===type&&p.subject_id===cible&&p.permission===permission);
+  return ligne?.decision||(type==='role'?'deny':'inherit');
+}
+function smsPermRender() {
+  const tbody=document.getElementById('sms-perm-rows');
+  tbody.replaceChildren();
+  if(!smsPermData) return;
+  const mode=document.getElementById('sms-perm-mode').value;
+  const cible=document.getElementById('sms-perm-target').value;
+  if(!cible) return;
+  const user=smsPermData.utilisateurs.find(u=>u.id===cible);
+  const role=mode==='role'?cible:user?.role;
+  for(const permission of smsPermData.droits) {
+    const ligne=tbody.insertRow();
+    const droitRole=smsPermDecision('role',role,permission);
+    const decision=smsPermDecision(mode,cible,permission);
+    const effectif=decision==='inherit'?droitRole:decision;
+    ligne.insertCell().textContent=smsPermLabels[permission]||permission;
+    ligne.insertCell().textContent=smsPermDecisionLabels[droitRole];
+    const select=document.createElement('select');
+    for(const option of (mode==='user'?['inherit','allow','deny']:['allow','deny'])) {
+      select.add(new Option(smsPermDecisionLabels[option],option));
+    }
+    select.value=decision;
+    ligne.insertCell().appendChild(select);
+    const resultat=ligne.insertCell();
+    resultat.textContent=smsPermDecisionLabels[effectif];
+    resultat.style.color=effectif==='allow'?'#166534':'#b91c1c';
+    const bouton=document.createElement('button');
+    bouton.className='btn-secondary';bouton.textContent='Appliquer';bouton.disabled=true;
+    select.onchange=()=>{bouton.disabled=select.value===decision||smsPermBusy;};
+    bouton.onclick=()=>smsPermSave({subject_type:mode,subject_id:cible,permission,decision:select.value,expected:decision});
+    ligne.insertCell().appendChild(bouton);
+  }
+}
+async function smsPermSave(body) {
+  if(smsPermBusy||currentUser?.role!=='superadmin'||!authToken) return;
+  smsPermBusy=true;
+  const session=authToken;
+  smsPermStatus('Enregistrement...');
+  try {
+    const response=await fetch(SMS_WORKER+'/api/sms/permissions',{method:'PUT',headers:hdrs(),body:JSON.stringify(body)});
+    if(authToken!==session||currentUser?.role!=='superadmin') return;
+    if(response.status===401){smsPermReset();sessionExpired();return;}
+    if(response.status===409){await smsPermLoad('Modification concurrente. Vérifier le nouvel état.');return;}
+    if(!response.ok){smsPermStatus('Modification refusée.');return;}
+    const resultat=await response.json();
+    if(authToken!==session||currentUser?.role!=='superadmin') return;
+    if(resultat.success) await smsPermLoad('Permission enregistrée. Sessions concernées révoquées.');
+    else smsPermStatus('Enregistrement non confirmé.');
+  } catch {
+    if(authToken===session) smsPermStatus('Erreur de communication. Actualiser avant de réessayer.');
+  } finally {
+    if(authToken===session) smsPermBusy=false;
+  }
+}
+function smsPermAudit() {
+  const tbody=document.getElementById('sms-perm-audit');tbody.replaceChildren();
+  if(!smsPermData) return;
+  function nom(id){const u=smsPermData.utilisateurs.find(x=>x.id===id);return u?.nom||u?.email||id;}
+  for(const event of smsPermData.audit) {
+    const ligne=tbody.insertRow();
+    for(const valeur of [event.created_at,nom(event.actor_id),event.subject_type==='role'?event.subject_id:nom(event.subject_id),smsPermLabels[event.permission]||event.permission,smsPermDecisionLabels[event.old_decision]||'Non défini',smsPermDecisionLabels[event.new_decision]||event.new_decision]) {
+      ligne.insertCell().textContent=valeur;
+    }
+  }
 }
 
-async function approuverSMS(id) {
-  const message = document.getElementById(`sms-msg-${id}`)?.value?.trim();
-  if (!message) { showNotif('⚠️ Message vide', 'warning'); return; }
-  const btn = event.target;
-  btn.innerHTML = '<span class="spinner"></span>';
-  btn.disabled = true;
-  const r = await fetch(`${SMS_WORKER}/api/sms/approuver/${id}`, {
-    method: 'POST',
-    headers: hdrs(),
-    body: JSON.stringify({ message })
+
+
+// State is reset on every logout/revocation; var allows early session restoration.
+var smsGranted = new Set();
+var smsAccessSeq = 0;
+var smsTimer = null;
+var smsManualBusy = false;
+function smsHas(permission) { return !!authToken && smsGranted instanceof Set && smsGranted.has(permission); }
+function smsVisible(id, visible) {
+  const el=document.getElementById(id);
+  if(el) el.style.display=visible?'':'none';
+}
+function smsUpdateControls() {
+  const read=smsHas('sms.read'), prepare=smsHas('sms.prepare'), send=smsHas('sms.send');
+  smsVisible('sms-queue-section',read);
+  smsVisible('sms-manual-open',prepare||send);
+  smsVisible('btn-preparer-sms',prepare);
+  smsVisible('btn-envoyer-sms',send);
+  if(!prepare&&!send) document.getElementById('modal-sms')?.classList.remove('active');
+  if(!read) {
+    smsQueue=[];
+    document.getElementById('sms-queue-container')?.replaceChildren();
+    const badge=document.getElementById('badge-sms');if(badge) badge.textContent='0';
+  }
+}
+function smsResetAccess() {
+  smsAccessSeq=(smsAccessSeq||0)+1;
+  clearInterval(smsTimer);smsTimer=null;
+  smsGranted=new Set();smsManualBusy=false;
+  smsQueue=[];
+  smsUpdateControls();
+}
+function smsStartPolling() {
+  clearInterval(smsTimer);
+  if(authToken) smsTimer=setInterval(chargerSMSQueue,60000);
+}
+async function chargerSMSQueue() {
+  if(!authToken){smsResetAccess();return false;}
+  const session=authToken,seq=++smsAccessSeq;
+  const current=()=>authToken===session&&smsAccessSeq===seq;
+  try {
+    const response=await fetch(SMS_WORKER+'/api/sms/permissions/me',{headers:hdrs(),cache:'no-store'});
+    if(!current())return false;
+    if(response.status===401){sessionExpired();return false;}
+    if(!response.ok){smsResetAccess();return false;}
+    const data=await response.json();
+    if(!current())return false;
+    smsGranted=new Set(Array.isArray(data.permissions)?data.permissions:[]);
+    smsUpdateControls();
+    if(!smsHas('sms.read'))return true;
+    const r=await fetch(SMS_WORKER+'/api/sms/queue',{headers:hdrs(),cache:'no-store'});
+    if(!current())return false;
+    if(r.status===401){sessionExpired();return false;}
+    if(r.status===403){smsResetAccess();return false;}
+    if(!r.ok)throw new Error('Lecture SMS indisponible');
+    const d=await r.json();
+    if(!current())return false;
+    smsQueue=Array.isArray(d.queue)?d.queue:[];
+    renderSMSQueue();
+    const badge=document.getElementById('badge-sms');if(badge)badge.textContent=smsQueue.length;
+    return true;
+  } catch {
+    if(current())smsResetAccess();
+    return false;
+  }
+}
+function renderSMSQueue() {
+  const container=document.getElementById('sms-queue-container');
+  if(!container)return;
+  container.replaceChildren();
+  if(!smsHas('sms.read'))return;
+  if(!smsQueue.length){
+    const empty=document.createElement('div');
+    empty.style.cssText='text-align:center;padding:20px;color:var(--gray);font-size:13px';
+    empty.textContent='✅ Aucun SMS en attente';container.appendChild(empty);return;
+  }
+  for(const sms of smsQueue){
+    const card=document.createElement('div');
+    card.style.cssText='background:white;border:1px solid var(--border);border-radius:12px;padding:16px 20px;margin-bottom:10px';
+    const meta=document.createElement('div');
+    meta.style.cssText='font-size:12px;color:var(--gray);margin-bottom:10px';
+    meta.textContent=[sms.type||'manuel',sms.telephone||'',new Date(sms.created_at).toLocaleString('fr-CA')].join(' · ');
+    card.appendChild(meta);
+    const textarea=document.createElement('textarea');
+    textarea.style.cssText='width:100%;border:1px solid var(--border);border-radius:8px;padding:10px;min-height:70px';
+    textarea.value=String(sms.message||'');textarea.readOnly=!smsHas('sms.approve');card.appendChild(textarea);
+    const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;margin-top:10px';
+    if(smsHas('sms.approve')){
+      const b=document.createElement('button');b.className='btn-primary';b.textContent='Approuver et envoyer';
+      b.onclick=()=>approuverSMS(sms.id,textarea,b);actions.appendChild(b);
+    }
+    if(smsHas('sms.delete')){
+      const b=document.createElement('button');b.className='btn-danger';b.textContent='Supprimer';
+      b.onclick=()=>supprimerSMSQueue(sms.id,b);actions.appendChild(b);
+    }
+    card.appendChild(actions);container.appendChild(card);
+  }
+}
+
+async function smsIdemTicket(email, telephone, message) {
+
+  if (!email || !globalThis.crypto?.subtle ||
+      !globalThis.crypto?.randomUUID) {
+    throw new Error('Protection SMS indisponible');
+  }
+
+  const donnees = JSON.stringify([
+    String(email).trim().toLowerCase(),
+    String(telephone).trim(),
+    String(message)
+  ]);
+
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(donnees)
+  );
+
+  const empreinte = Array.from(
+    new Uint8Array(digest),
+    b => b.toString(16).padStart(2, '0')
+  ).join('');
+
+  const stockage = 'capturair-sms-pending-v1:' + empreinte;
+
+  let key = localStorage.getItem(stockage);
+
+  if (!key) {
+    key = crypto.randomUUID();
+    localStorage.setItem(stockage, key);
+  }
+
+  if (!/^[A-Za-z0-9_-]{16,128}$/.test(key)) {
+    throw new Error('Cle SMS locale invalide');
+  }
+
+  return {key, stockage};
+}
+
+function smsIdemForget(ticket) {
+  if (!ticket) return;
+
+  try {
+    if (localStorage.getItem(ticket.stockage) === ticket.key) {
+      localStorage.removeItem(ticket.stockage);
+    }
+  } catch {
+    // En cas de doute, conserver la protection.
+  }
+}
+
+
+async function smsMutation(path,method,body,ticket=null) {
+  const session=authToken;
+  const headers=new Headers(hdrs());
+  if(ticket)headers.set('Idempotency-Key',ticket.key);
+  const response=await fetch(SMS_WORKER+path,{
+    method,headers,
+    body:body===undefined?undefined:JSON.stringify(body)
   });
-  const d = await r.json();
-  btn.innerHTML = '✅ Envoyer';
-  btn.disabled = false;
-  if (d.success) { showNotif('✅ SMS envoyé !', 'success'); await chargerSMSQueue(); }
-  else showNotif('❌ ' + (d.error || 'Erreur'), 'error');
+  if(authToken!==session)return false;
+  if(response.status===401){sessionExpired();return false;}
+  if(response.status===403){await chargerSMSQueue();showNotif('Permission SMS refusée','error');return false;}
+  const data=await response.json().catch(()=>({}));
+  if(ticket && response.status===409 &&
+     data.code==='SMS_DUPLICATE'){
+
+    if(data.state==='accepted'){
+      smsIdemForget(ticket);
+      return 'already';
+    }
+
+    showNotif(
+      'Demande déjà enregistrée. Vérification nécessaire avant tout nouvel envoi.',
+      'error'
+    );
+
+    return false;
+  }
+
+  if(!response.ok||data.success!==true){
+    showNotif(
+      data.error||'Opération SMS non confirmée',
+      'error'
+    );
+    return false;
+  }
+
+  smsIdemForget(ticket);
+  return true;
+}
+async function approuverSMS(id,textarea,button) {
+  if(!smsHas('sms.approve'))return;
+  const message=textarea?.value?.trim();
+  if(!message){showNotif('Message vide','warning');return;}
+  if(!confirm('Approuver et envoyer ce SMS ?'))return;
+  button.disabled=true;
+  try {
+    if(await smsMutation('/api/sms/approuver/'+encodeURIComponent(id),'POST',{message})){
+      showNotif('SMS envoyé','success');await chargerSMSQueue();
+    }
+  } catch {showNotif('Envoi non confirmé. Vérifier avant de réessayer.','error');}
+  finally {button.disabled=false;}
+}
+async function supprimerSMSQueue(id,button) {
+  if(!smsHas('sms.delete')||!confirm('Supprimer ce SMS de la file ?'))return;
+  button.disabled=true;
+  try {
+    if(await smsMutation('/api/sms/queue/'+encodeURIComponent(id),'DELETE')){
+      showNotif('SMS supprimé','success');await chargerSMSQueue();
+    }
+  } catch {showNotif('Suppression non confirmée','error');}
+  finally {button.disabled=false;}
 }
 
-async function supprimerSMSQueue(id) {
-  if (!confirm('Supprimer ce SMS de la file ?')) return;
-  await fetch(`${SMS_WORKER}/api/sms/queue/${id}`, { method: 'DELETE', headers: hdrs() });
-  showNotif('🗑️ SMS supprimé', 'success');
-  await chargerSMSQueue();
-}
 
 // SMS Manuel depuis fiche lead
 let currentSMSLeadId = null;
@@ -4578,6 +5076,8 @@ const SMS_TEMPLATES = {
 };
 
 function ouvrirModalSMS(leadId) {
+  if(!smsHas('sms.prepare')&&!smsHas('sms.send')) {showNotif('Droit SMS requis','error');return;}
+  smsUpdateControls();
   currentSMSLeadId = leadId;
   const lead = leads.find(l => l.id === leadId);
   const tel = lead?.telephone ? lead.telephone.replace(/\D/g,'') : '';
@@ -4612,44 +5112,75 @@ function majCompteurSMS() {
   document.getElementById('sms-compteur').style.color = len > 160 ? 'var(--orange)' : 'var(--gray)';
 }
 
-async function envoyerSMSManuel() {
-  const telephone = document.getElementById('sms-telephone').value.trim();
-  const message = document.getElementById('sms-message').value.trim();
-  if (!telephone) { showNotif('Numéro de téléphone requis', 'error'); return; }
-  if (!message) { showNotif('Message requis', 'error'); return; }
-  if (message.length > 480) { showNotif('Message trop long (max 480 caractères)', 'error'); return; }
-  const btn = document.getElementById('btn-envoyer-sms');
-  btn.disabled = true;
-  btn.innerHTML = '<span class="spinner"></span> Envoi...';
+
+async function envoyerSMSManuel(action='send') {
+  if(!['prepare','send'].includes(action)||!smsHas('sms.'+action)||smsManualBusy)return;
+  const telephone=document.getElementById('sms-telephone').value.trim();
+  const message=document.getElementById('sms-message').value.trim();
+  if(!telephone||!message){showNotif('Téléphone et message requis','error');return;}
+  if(message.length>480){showNotif('Message trop long (max 480 caractères)','error');return;}
+  if(action==='send'&&!confirm('Envoyer directement ce SMS ?'))return;
+  const session=authToken;
+  smsManualBusy=true;
+  for(const id of ['btn-preparer-sms','btn-envoyer-sms'])document.getElementById(id).disabled=true;
   try {
-    const r = await fetch(`${SMS_WORKER}/api/sms/envoyer`, {
-      method: 'POST',
-      headers: hdrs(),
-      body: JSON.stringify({ telephone, message, lead_id: currentSMSLeadId })
-    });
-    const d = await r.json();
-    if (d.success) { showNotif('✅ SMS envoyé !', 'success'); fermerModalSMS(); }
-    else showNotif('Erreur : ' + (d.error || 'Inconnu'), 'error');
-  } catch(e) {
-    showNotif('Erreur de connexion', 'error');
-  } finally {
-    btn.disabled = false;
-    btn.innerHTML = '📱 Envoyer';
+    const path=action==='prepare'?'/api/sms/queue':'/api/sms/envoyer';
+    const payload={
+      telephone,
+      message,
+      lead_id:currentSMSLeadId,
+      type:'manuel'
+    };
+
+    let ticket=null;
+
+    if(action==='send'){
+      try{
+        ticket=await smsIdemTicket(
+          currentUser?.email,
+          telephone,
+          message
+        );
+      }catch{
+        showNotif(
+          'Protection anti-doublon indisponible. Envoi bloqué.',
+          'error'
+        );
+        return;
+      }
+    }
+
+    if(authToken!==session||!smsHas('sms.'+action))return;
+
+    const resultat=await smsMutation(
+      path,'POST',payload,ticket
+    );
+
+    if(resultat){
+      showNotif(
+        resultat==='already'
+          ? 'Demande déjà acceptée. Aucun nouvel SMS envoyé.'
+          : action==='prepare'
+            ? 'SMS préparé pour approbation'
+            : 'SMS accepté par le service SMS',
+        'success'
+      );
+
+      fermerModalSMS();
+      await chargerSMSQueue();
+    }
+  } catch {showNotif('Opération non confirmée. Vérifier avant de réessayer.','error');}
+  finally {
+    if(authToken===session){smsManualBusy=false;for(const id of ['btn-preparer-sms','btn-envoyer-sms'])document.getElementById(id).disabled=false;}
   }
 }
 
-// Charger la queue SMS au démarrage et ajouter dans le dashboard
-const _initAppOrig = initApp;
-initApp = async function() {
-  await _initAppOrig();
-  chargerSMSQueue();
-  setInterval(chargerSMSQueue, 60000);
-};
+
 </script>
 <!-- MODAL SMS MANUEL -->
 <div class="modal-overlay" id="modal-sms">
   <div class="modal-box" style="max-width:480px;">
-    <div class="modal-title">📱 Envoyer un SMS</div>
+    <div class="modal-title">📱 Préparer ou envoyer un SMS</div>
     <div class="form-group" style="margin-bottom:12px;">
       <label class="form-label">Numéro de téléphone (format +1XXXXXXXXXX)</label>
       <input type="text" class="form-input" id="sms-telephone" placeholder="+15141234567">
@@ -4673,7 +5204,8 @@ initApp = async function() {
     </div>
     <div class="modal-actions">
       <button class="btn-secondary" onclick="fermerModalSMS()">Annuler</button>
-      <button class="btn-primary" id="btn-envoyer-sms" onclick="envoyerSMSManuel()">📱 Envoyer</button>
+      <button class="btn-secondary" id="btn-preparer-sms" style="display:none" onclick="envoyerSMSManuel('prepare')">Préparer</button>
+      <button class="btn-primary" id="btn-envoyer-sms" style="display:none" onclick="envoyerSMSManuel('send')">📱 Envoyer directement</button>
     </div>
   </div>
 </div>
