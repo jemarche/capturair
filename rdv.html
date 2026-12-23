@@ -172,6 +172,19 @@
     .confirm-btn { background: var(--blue); color: var(--white); border: none; border-radius: 8px; padding: 12px 28px; font-size: 13px; font-weight: 500; cursor: pointer; font-family: 'DM Sans', sans-serif; transition: all 0.2s; display: flex; align-items: center; gap: 8px; }
     .confirm-btn:hover { background: var(--blue-light); transform: translateY(-1px); box-shadow: 0 4px 16px rgba(26,143,209,0.3); }
     .confirm-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+    /* Fenêtre de validation du téléphone */
+    .phone-dialog { position: fixed; inset: 0; margin: auto; width: min(440px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; background: var(--panel); color: var(--offwhite); border: 1px solid var(--border-blue); border-radius: 20px; padding: 30px 26px; text-align: center; box-shadow: 0 24px 80px rgba(0,0,0,.5); }
+    .phone-dialog::backdrop { background: rgba(5,8,15,.78); backdrop-filter: blur(4px); }
+    .phone-dialog-icon { font-size: 38px; margin-bottom: 14px; }
+    .phone-dialog h2 { font-family: 'Syne', sans-serif; font-size: 23px; line-height: 1.25; color: var(--white); margin-bottom: 14px; }
+    .phone-dialog p { font-size: 15px; line-height: 1.65; margin-bottom: 12px; }
+    .phone-dialog .phone-dialog-note { color: var(--muted); font-size: 13px; margin-bottom: 22px; }
+    .phone-dialog .confirm-btn { width: 100%; justify-content: center; }
+    .phone-dialog .confirm-btn:focus-visible { outline: 2px solid var(--white); outline-offset: 3px; }
+    @media (max-width: 480px) {
+      .phone-dialog { padding: 24px 20px; }
+      .confirm-phone-input { font-size: 16px; }
+    }
     .spinner { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 0.7s linear infinite; display: inline-block; }
     @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -351,8 +364,8 @@
         <div class="confirm-inner">
           <div class="confirm-summary" id="confirmSummary"></div>
           <div class="confirm-phone-wrap">
-            <label class="confirm-phone-label" for="confirmPhone">📞 Votre téléphone <span style="color:var(--muted);font-size:11px;">(optionnel)</span></label>
-            <input type="tel" id="confirmPhone" class="confirm-phone-input" placeholder="xxx xxx-xxxx" autocomplete="tel">
+            <label class="confirm-phone-label" for="confirmPhone">📞 Votre téléphone <span style="color:var(--blue-light);font-size:11px;">*</span></label>
+            <input type="tel" id="confirmPhone" class="confirm-phone-input" placeholder="XXX-XXX-XXXX" autocomplete="tel" required inputmode="tel" maxlength="35">
           </div>
           <div class="confirm-actions">
             <button class="confirm-btn" id="confirmBtn" onclick="bookRdv()">
@@ -415,6 +428,14 @@
     <a href="#">Politique de confidentialité</a>
   </div>
 </footer>
+
+<dialog id="phoneDialog" class="phone-dialog" aria-labelledby="phoneDialogTitle" aria-describedby="phoneDialogMessage">
+  <div class="phone-dialog-icon" aria-hidden="true">📞</div>
+  <h2 id="phoneDialogTitle">Encore un petit détail !</h2>
+  <p id="phoneDialogMessage">Afin de faciliter notre échange lors de votre rendez-vous, merci de nous indiquer votre numéro de téléphone.</p>
+  <p class="phone-dialog-note">Au plaisir de discuter de votre projet avec vous ! 😊</p>
+  <button type="button" class="confirm-btn" id="phoneDialogButton" autofocus>Renseigner mon téléphone</button>
+</dialog>
 
 <script>
 const API = 'https://capturair-rdv.tumarchessurlatete.workers.dev';
@@ -526,13 +547,52 @@ function selectSlot(el, slot) {
   panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
+// Accepte les numéros canadiens (10 chiffres, ou 1 + 10) et internationaux avec +.
+function normaliserTelephoneRdv(value) {
+  const raw = value.trim();
+  if (!raw || !/^\+?[0-9 ().-]+$/.test(raw)) return null;
+  const digits = raw.replace(/\D/g, '');
+  if (raw.startsWith('+')) {
+    if (digits.startsWith('1')) return /^1[2-9]\d{2}[2-9]\d{6}$/.test(digits) ? '+' + digits : null;
+    return /^[2-9]\d{6,14}$/.test(digits) ? '+' + digits : null;
+  }
+  const local = digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : digits;
+  return /^[2-9]\d{2}[2-9]\d{6}$/.test(local) ? '+1' + local : null;
+}
+
+function afficherAideTelephone(invalide) {
+  const dialog = document.getElementById('phoneDialog');
+  document.getElementById('phoneDialogTitle').textContent = invalide ? 'Vérifions votre numéro !' : 'Encore un petit détail !';
+  document.getElementById('phoneDialogMessage').textContent = invalide
+    ? 'Merci de vérifier votre numéro de téléphone. Utilisez le format XXX-XXX-XXXX ou, pour un numéro international, indiquez le + suivi de l’indicatif du pays.'
+    : 'Afin de faciliter notre échange lors de votre rendez-vous, merci de nous indiquer votre numéro de téléphone.';
+  document.getElementById('phoneDialogButton').textContent = invalide ? 'Corriger mon téléphone' : 'Renseigner mon téléphone';
+  if (typeof dialog.showModal === 'function') {
+    if (!dialog.open) dialog.showModal();
+  } else {
+    alert(document.getElementById('phoneDialogTitle').textContent + '\n\n' + document.getElementById('phoneDialogMessage').textContent);
+    document.getElementById('confirmPhone').focus();
+  }
+}
+document.getElementById('phoneDialogButton').addEventListener('click', () => document.getElementById('phoneDialog').close());
+document.getElementById('phoneDialog').addEventListener('close', () => {
+  const phone = document.getElementById('confirmPhone');
+  phone.focus();
+});
+
 async function bookRdv() {
   if (!selectedDate || !selectedSlot) return;
+  const phoneValue = document.getElementById('confirmPhone').value;
+  const telephone = normaliserTelephoneRdv(phoneValue);
+  if (!telephone) {
+    afficherAideTelephone(Boolean(phoneValue.trim()));
+    return;
+  }
   const btn = document.getElementById('confirmBtn');
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span> Réservation en cours…';
   try {
-    const resp = await fetch(`${API}/api/book`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ token: TOKEN, date: toDateKey(selectedDate), time: selectedSlot, telephone: document.getElementById('confirmPhone').value.trim() || '' }) });
+    const resp = await fetch(`${API}/api/book`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ token: TOKEN, date: toDateKey(selectedDate), time: selectedSlot, telephone: phoneValue.trim() }) });
     const data = await resp.json();
     if (!resp.ok) { if (resp.status === 410) { alert('Ce lien a déjà été utilisé.'); return; } throw new Error(data.error || 'Erreur'); }
     const dayName = DAYS_FR[selectedDate.getDay()];
