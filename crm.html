@@ -715,12 +715,20 @@
             <button class="btn-primary" onclick="sauverProjet()">💾 Sauvegarder</button>
             <button class="btn-teal" onclick="envoyerGalerie()">📧 Envoyer galerie</button>
             <button class="btn-teal" onclick="envoyerGalerieDejaPaye()" style="background:#27AE60;">✅ Envoyer (déjà payé)</button>
-            <button class="btn-stripe" onclick="ouvrirStripeProjet()">⚡ Stripe paiement</button>
+            <button class="btn-stripe" id="btn-stripe-projet" onclick="ouvrirStripeProjet()">⚡ Stripe paiement</button>
+            <button class="btn-secondary" onclick="ouvrirConfigGalerie()">⚙️ Modes de paiement</button>
+          </div>
+          <div id="projet-paiement-info" style="margin:0 0 14px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--offwhite);font-size:13px"></div>
+          <div id="projet-interac-attente" style="display:none;margin-bottom:14px;padding:12px;background:#fff5d8;border-radius:10px;color:#805500">
+            <strong>⏳ Virement Interac déclaré — vérifier le compte bancaire</strong>
+            <div id="projet-interac-detail" style="margin:8px 0"></div>
+            <button class="btn-teal" onclick="envoyerGalerieDejaPaye()">Vérifier et confirmer le paiement</button>
+            <button class="btn-secondary" onclick="annulerInteracProjet()">Annuler la déclaration</button>
           </div>
           <div id="projet-stripe-section" style="background:rgba(99,91,255,0.06);border:1px solid rgba(99,91,255,0.2);border-radius:12px;padding:18px 20px;margin-bottom:18px;">
             <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:#635bff;margin-bottom:12px;">⚡ Lien Stripe paiement</div>
             <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;">
-              <input type="number" class="form-input" id="projet-stripe-montant" placeholder="Montant TTC ($)" step="0.01" min="0" style="flex:1;">
+              <input type="number" class="form-input" id="projet-stripe-montant" placeholder="Solde TTC ($)" readonly step="0.01" min="0" style="flex:1;">
               <button class="btn-stripe" onclick="genererStripeProjet()" style="white-space:nowrap;">⚡ Générer</button>
             </div>
             <div id="projet-stripe-result" style="display:none;background:rgba(39,174,96,0.1);border:1px solid rgba(39,174,96,0.3);border-radius:8px;padding:12px;">
@@ -1664,6 +1672,33 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-galerie-apercu">
+ <div class="modal-box" style="width:760px">
+  <div class="modal-title" id="galerie-apercu-titre">Aperçu du courriel</div>
+  <div style="font-size:13px;margin-bottom:7px">Destinataire : <strong id="galerie-apercu-destinataire"></strong></div>
+  <div style="font-size:13px;margin-bottom:12px">Objet : <strong id="galerie-apercu-sujet"></strong></div>
+  <iframe id="galerie-apercu-frame" sandbox="" style="width:100%;height:400px;border:1px solid var(--border);border-radius:10px;background:#F4F7FA"></iframe>
+  <div id="galerie-apercu-confirm" style="display:none;background:#fff5d8;padding:12px;border-radius:8px;margin-top:10px">
+   <label><input type="checkbox" id="galerie-paiement-confirme" onchange="document.getElementById('galerie-apercu-envoyer').disabled=!this.checked"> Je confirme avoir reçu le paiement intégral, y compris le solde après l’acompte, et autorise le téléchargement HD de la galerie.</label>
+  </div>
+  <div class="modal-actions">
+   <button class="btn-secondary" onclick="closeModal('modal-galerie-apercu')">Annuler</button>
+   <button class="btn-primary" id="galerie-apercu-envoyer" onclick="confirmerEnvoiGalerie()">📧 Confirmer l’envoi</button>
+  </div>
+ </div>
+</div>
+<div class="modal-overlay" id="modal-galerie-config">
+ <div class="modal-box">
+  <div class="modal-title">⚙️ Modes de paiement des galeries</div>
+  <p style="font-size:13px;color:var(--gray);margin-bottom:12px">Ces réglages s’appliquent à toutes les galeries. Les liens Stripe déjà générés ne sont pas annulés automatiquement.</p>
+  <label style="display:block;margin-bottom:12px"><input type="checkbox" id="gal-config-stripe"> Activer Stripe</label>
+  <label style="display:block;margin-bottom:12px"><input type="checkbox" id="gal-config-interac"> Activer Virement Interac</label>
+  <label class="form-label">Téléphone Interac</label><input class="form-input" id="gal-config-tel" type="tel">
+  <label class="form-label" style="margin-top:12px">Courriel Interac</label><input class="form-input" id="gal-config-email" type="email">
+  <label style="display:block;margin-top:12px"><input type="checkbox" id="gal-config-auto"> Dépôt automatique activé</label>
+  <div class="modal-actions"><button class="btn-secondary" onclick="closeModal('modal-galerie-config')">Annuler</button><button class="btn-primary" onclick="sauverConfigGalerie()">Sauvegarder</button></div>
+ </div>
+</div>
 <!-- MODALS -->
 <div class="modal-overlay" id="modal-lead">
   <div class="modal-box">
@@ -2990,8 +3025,9 @@ async function chargerProjetDossier(){
   if(soumLiee){
     document.getElementById('projet-heure-soum').value=soumLiee.heure_intervention||'—';
     document.getElementById('projet-adresse-soum').value=soumLiee.adresse_projet||'—';
-    if(soumLiee.montant_acompte>0)document.getElementById('projet-stripe-montant').value=soumLiee.montant_acompte.toFixed(2);
+
   }
+  afficherPaiementGalerie(d.paiement);
   document.getElementById('projet-stripe-result').style.display='none';
   const statutColors={'EN_ATTENTE':'var(--gray)','ENVOYE':'var(--blue)','SELECTION':'var(--orange)','DEJA_PAYE':'var(--green)','PAYE':'var(--green)','LIVRE':'#27AE60'};
   document.getElementById('projet-statut-badge').innerHTML=`<span class="badge" style="background:rgba(0,0,0,0.08);color:${statutColors[currentProjet.statut]||'var(--gray)'};">${currentProjet.statut||'—'}</span>`;
@@ -3014,11 +3050,84 @@ function renderMedias(medias){
 async function sauverProjet(){
   if(!currentProjet?.id){showNotif("⚠️ Sauvegardez une soumission pour créer le projet","warning");return;}
   const body={nom:document.getElementById('projet-nom').value,client_nom:document.getElementById('projet-client-nom').value,client_email:document.getElementById('projet-client-email').value,statut:document.getElementById('projet-statut').value,modele_prix:document.getElementById('projet-modele').value,prix_base:parseFloat(document.getElementById('projet-prix-base').value)||0,note_admin:document.getElementById('projet-notes').value};
-  await apiPut(`/api/crm/projets/${currentProjet.id}`,body);Object.assign(currentProjet,body);showNotif('✅ Projet sauvegardé','success');await chargerProjets();renderFluxStatut(currentLead.statut);
+  const d=await apiPut(`/api/crm/projets/${currentProjet.id}`,body);if(!d.success){showNotif('❌ '+(d.error||'Erreur'),'error');return;}Object.assign(currentProjet,body);showNotif('✅ Projet sauvegardé','success');await chargerProjets();await chargerProjetDossier();renderFluxStatut(currentLead.statut);
 }
-async function envoyerGalerie(){if(!currentProjet?.id){showNotif("⚠️ Projet non créé — sauvegardez la soumission","warning");return;}const d=await apiPost(`/api/portail/projets/${currentProjet.id}/envoyer`,{deja_paye:false});if(d.success){showNotif('✅ Galerie envoyée au client !','success');await chargerProjets();chargerProjetDossier();}else showNotif('❌ '+(d.error||'Erreur'),'error');}
-async function envoyerGalerieDejaPaye(){if(!currentProjet?.id){showNotif('⚠️ Projet non créé','warning');return;}const d=await apiPost(`/api/portail/projets/${currentProjet.id}/envoyer`,{deja_paye:true});if(d.success){showNotif('✅ Galerie envoyée (déjà payé) !','success');await chargerProjets();chargerProjetDossier();}else showNotif('❌ '+(d.error||'Erreur'),'error');}
-function ouvrirStripeProjet(){const section=document.getElementById('projet-stripe-section');if(section){const b=parseFloat(document.getElementById('projet-prix-base').value)||0;if(b>0) document.getElementById('projet-stripe-montant').value=(b*1.14975).toFixed(2);section.scrollIntoView({behavior:'smooth'});}}
+let galeriePaiement=null, galerieApercu=null, galerieEnvoiEnCours=false;
+function afficherPaiementGalerie(p){
+ galeriePaiement=p||null;
+ const info=document.getElementById('projet-paiement-info'),champ=document.getElementById('projet-stripe-montant'),att=document.getElementById('projet-interac-attente');
+ champ.value='';att.style.display='none';
+ const stripeOK=!!p?.config?.stripe&&!p?.attente&&!p?.tarif?.paye&&!p?.tarif?.soumission_payee&&p?.montants?.solde>=50;
+ document.getElementById('btn-stripe-projet').disabled=!stripeOK;
+ document.getElementById('projet-stripe-section').style.display=stripeOK?'block':'none';
+ if(!p?.montants){info.textContent=p?.error||'Calcul du paiement indisponible. Actualisez le projet.';return;}
+ const m=p.montants;
+ const money=n=>fmt(n/100);
+ info.textContent='Total TTC '+money(m.total)+'  ·  Acompte reçu '+money(m.acompte)+'  ·  Solde à payer '+money(m.solde)+(p.tarif.variable?' (selon sélection enregistrée)':'')+'  |  Paiement : '+[p.config.stripe?'Stripe':'',p.config.interac?'Interac':''].filter(Boolean).join(' / ');
+ champ.value=(m.solde/100).toFixed(2);
+ if(p.attente){
+  att.style.display='block';
+  document.getElementById('projet-interac-detail').textContent='Montant déclaré : '+money(p.attente.montant_cents)+' — '+new Date(p.attente.date).toLocaleString('fr-CA');
+ }
+}
+async function ouvrirConfigGalerie(){
+ const d=await apiGet('/api/crm/galerie-paiements/config');
+ if(!d.success){showNotif('❌ '+(d.error||'Configuration indisponible'),'error');return;}
+ const x=d.config;
+ document.getElementById('gal-config-stripe').checked=x.stripe;
+ document.getElementById('gal-config-interac').checked=x.interac;
+ document.getElementById('gal-config-tel').value=x.telephone||'';
+ document.getElementById('gal-config-email').value=x.courriel||'';
+ document.getElementById('gal-config-auto').checked=x.depot_auto;
+ document.getElementById('modal-galerie-config').classList.add('active');
+}
+async function sauverConfigGalerie(){
+ const b={stripe:document.getElementById('gal-config-stripe').checked,interac:document.getElementById('gal-config-interac').checked,telephone:document.getElementById('gal-config-tel').value,courriel:document.getElementById('gal-config-email').value,depot_auto:document.getElementById('gal-config-auto').checked};
+ const d=await apiPut('/api/crm/galerie-paiements/config',b);
+ if(!d.success){showNotif('❌ '+(d.error||'Erreur de sauvegarde'),'error');return;}
+ closeModal('modal-galerie-config');showNotif('✅ Modes de paiement sauvegardés','success');await chargerProjetDossier();
+}
+async function annulerInteracProjet(){
+ if(!currentProjet?.id||!confirm('Annuler la déclaration Interac ? Vérifiez auparavant que le virement n’a pas été reçu.'))return;
+ const d=await apiPost('/api/crm/projets/'+currentProjet.id+'/interac-annuler',{});
+ if(d.success){showNotif('Déclaration annulée','success');await chargerProjetDossier();}else showNotif('❌ '+(d.error||'Erreur'),'error');
+}
+async function envoyerGalerie(){await apercuEnvoiGalerie(false);}
+async function envoyerGalerieDejaPaye(){await apercuEnvoiGalerie(true);}
+async function apercuEnvoiGalerie(paye){
+ if(!currentProjet?.id||galerieEnvoiEnCours)return;
+ galerieEnvoiEnCours=true;const id=currentProjet.id;
+ try{
+  const d=await apiPost('/api/crm/projets/'+id+'/envoyer',{deja_paye:paye,apercu:true});
+  if(!d.success){showNotif('❌ '+(d.error||'Aperçu indisponible'),'error');return;}
+  if(currentProjet?.id!==id)return;
+  galerieApercu={id,paye,key:d.preview_key};
+  document.getElementById('galerie-apercu-titre').textContent=paye?'✅ Aperçu — galerie déjà payée':'📧 Aperçu — envoi de la galerie';
+  document.getElementById('galerie-apercu-destinataire').textContent=d.destinataire;
+  document.getElementById('galerie-apercu-sujet').textContent=d.sujet;
+  document.getElementById('galerie-apercu-frame').srcdoc=d.html;
+  document.getElementById('galerie-apercu-confirm').style.display=paye?'block':'none';
+  document.getElementById('galerie-paiement-confirme').checked=false;
+  document.getElementById('galerie-apercu-envoyer').disabled=paye;
+  document.getElementById('modal-galerie-apercu').classList.add('active');
+ }finally{galerieEnvoiEnCours=false;}
+}
+async function confirmerEnvoiGalerie(){
+ const a=galerieApercu;
+ if(!a||galerieEnvoiEnCours||currentProjet?.id!==a.id)return;
+ if(a.paye&&!document.getElementById('galerie-paiement-confirme').checked)return;
+ const btn=document.getElementById('galerie-apercu-envoyer');btn.disabled=true;galerieEnvoiEnCours=true;
+ try{
+  const d=await apiPost('/api/crm/projets/'+a.id+'/envoyer',{deja_paye:a.paye,preview_key:a.key,paiement_confirme:a.paye});
+  closeModal('modal-galerie-apercu');galerieApercu=null;
+  if(d.success){showNotif('✅ Galerie envoyée au client','success');await chargerProjets();await chargerProjetDossier();}
+  else{showNotif('❌ '+(d.error||'Erreur d’envoi'),'error');await chargerProjetDossier();}
+ }finally{galerieEnvoiEnCours=false;btn.disabled=false;}
+}
+function ouvrirStripeProjet(){
+ const section=document.getElementById('projet-stripe-section');
+ if(galeriePaiement?.montants&&section){document.getElementById('projet-stripe-montant').value=(galeriePaiement.montants.solde/100).toFixed(2);section.scrollIntoView({behavior:'smooth'});}
+}
 async function genererStripeProjet(){
   if(!currentProjet?.id){showNotif('⚠️ Projet non créé — sauvegardez la soumission','warning');return;}
   const montant=parseFloat(document.getElementById('projet-stripe-montant').value)||0;
