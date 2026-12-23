@@ -780,21 +780,29 @@
               </div>
             </div>
             <div class="form-grid">
+              <div class="form-group form-full"><label class="form-label">Forfait / service</label><input class="form-input" id="fact-nom-forfait" readonly><span id="fact-projet-nom" class="form-hint"></span></div>
               <div class="form-group"><label class="form-label">Prix du forfait ($)</label><input type="number" class="form-input" id="fact-prix-forfait" placeholder="0.00" min="0" step="0.01" oninput="calculerFacture()"><span class="form-hint">Reporté de la soumission (modifiable)</span></div>
               <div class="form-group"><label class="form-label">Remise ($)</label><input type="number" class="form-input" id="fact-remise" placeholder="0.00" min="0" step="0.01" oninput="calculerFacture()"><span class="form-hint">Reportée depuis la soumission (modifiable)</span></div>
               <div class="form-group"><label class="form-label">Frais déplacement ($)</label><input type="number" class="form-input" id="fact-deplacement" placeholder="0.00" min="0" step="0.01" oninput="calculerFacture()"></div>
               <div class="form-group"><label class="form-label">Autres frais ($)</label><input type="number" class="form-input" id="fact-autres" placeholder="0.00" min="0" step="0.01" oninput="calculerFacture()"></div>
-              <div class="form-group"><label class="form-label">Acompte reçu ($)</label><input type="number" class="form-input" id="fact-acompte" placeholder="0.00" min="0" step="0.01" oninput="calculerFacture()"><span class="form-hint">Pré-rempli depuis la soumission</span></div>
+              <div class="form-group"><label class="form-label">1re tranche — acompte reçu ($)</label><input type="number" class="form-input" id="fact-acompte" placeholder="0.00" min="0" step="0.01" oninput="calculerFacture()"><span class="form-hint" id="fact-acompte-source">Pré-rempli depuis la soumission si confirmé</span></div>
+              <div class="form-group"><label class="form-label">2e tranche — reçue automatiquement ($)</label><input id="fact-tranche-auto" class="form-input" readonly><span id="fact-tranche-source" class="form-hint"></span></div>
+              <div class="form-group"><label class="form-label">Autres versements confirmés (total hors acompte)</label><input type="number" class="form-input" id="fact-tranche-manuelle" min="0" step="0.01" oninput="calculerFacture()"><span class="form-hint">À renseigner seulement si l’encaissement n’est pas déjà reconnu. Total cumulatif, non ajouté au montant automatique.</span></div>
+              <div class="form-group form-full"><label id="fact-confirm-label" style="display:none"><input type="checkbox" id="fact-confirme"> Je confirme les montants manuels réellement encaissés.</label><div id="fact-alerte" style="color:#B45309;font-size:13px"></div></div>
               <div class="form-group form-full"><label class="form-label">Notes</label><textarea class="form-input form-textarea" id="fact-notes"></textarea></div>
             </div>
             <div style="margin-top:18px;"><table class="fin-table" id="fact-fin-table"></table></div>
+            <div id="fact-cloture-zone" style="display:none;margin-top:12px;background:#eaf8ef;color:#176b40;padding:12px;border-radius:9px">
+              <label><input type="checkbox" id="fact-cloturer" checked> Clore le dossier à l’envoi de la facture acquittée (statut Payé complet).</label>
+              <div style="font-size:12px;margin-top:5px">Le courriel de clôture invite le client à partager son avis Google.</div>
+            </div>
             <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);">
               <div class="checkbox-row"><input type="checkbox" id="fact-conditions"><label for="fact-conditions">☑️ Joindre les Conditions Générales CapturAir (PDF)</label></div>
             </div>
-            <div style="background:rgba(99,91,255,0.06);border:1px solid rgba(99,91,255,0.2);border-radius:12px;padding:16px 20px;margin-top:16px;">
+            <div id="fact-stripe-section" style="background:rgba(99,91,255,0.06);border:1px solid rgba(99,91,255,0.2);border-radius:12px;padding:16px 20px;margin-top:16px;">
               <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:#635bff;margin-bottom:10px;">⚡ Lien Stripe — Solde à payer</div>
               <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
-                <input type="number" class="form-input" id="fact-stripe-montant" placeholder="Montant solde ($)" step="0.01" min="0" style="flex:1;">
+                <input type="number" class="form-input" id="fact-stripe-montant" readonly placeholder="Montant solde ($)" step="0.01" min="0" style="flex:1;">
                 <button class="btn-stripe" onclick="genererStripeFacture()">⚡ Générer</button>
               </div>
               <div id="fact-stripe-result" style="display:none;background:rgba(39,174,96,0.1);border:1px solid rgba(39,174,96,0.3);border-radius:8px;padding:10px;">
@@ -809,8 +817,9 @@
             <div style="display:flex;gap:8px;margin-top:18px;flex-wrap:wrap;">
               <button class="btn-secondary" onclick="apercuFacture()">👁️ Aperçu</button>
               <button class="btn-secondary" onclick="imprimerPDF('facture')">🖨️ PDF</button>
-              <button class="btn-primary" onclick="sauverFactureManuel()">💾 Sauvegarder</button>
-              <button class="btn-teal" onclick="envoyerFacture()">📧 Envoyer</button>
+              <button class="btn-primary" id="fact-save" onclick="sauverFactureManuel()">💾 Sauvegarder</button>
+              <button class="btn-teal" id="fact-send" onclick="envoyerFacture()">📧 Envoyer</button>
+              <button class="btn-secondary" onclick="chargerFactureDossier()">↻ Actualiser les paiements</button>
             </div>
           </div>
         </div>
@@ -1697,6 +1706,16 @@
   <label class="form-label" style="margin-top:12px">Courriel Interac</label><input class="form-input" id="gal-config-email" type="email">
   <label style="display:block;margin-top:12px"><input type="checkbox" id="gal-config-auto"> Dépôt automatique activé</label>
   <div class="modal-actions"><button class="btn-secondary" onclick="closeModal('modal-galerie-config')">Annuler</button><button class="btn-primary" onclick="sauverConfigGalerie()">Sauvegarder</button></div>
+ </div>
+</div>
+<div class="modal-overlay" id="modal-facture-apercu">
+ <div class="modal-box" style="width:760px">
+ <div class="modal-title">Aperçu du courriel de facturation</div>
+ <div style="font-size:13px;margin-bottom:6px">À : <strong id="fact-apercu-to"></strong></div>
+ <div style="font-size:13px;margin-bottom:10px">Objet : <strong id="fact-apercu-subject"></strong></div>
+ <iframe id="fact-apercu-frame" sandbox="" style="width:100%;height:430px;border:1px solid var(--border);border-radius:8px"></iframe>
+ <p id="fact-apercu-cloture" style="font-size:13px;margin-top:10px"></p>
+ <div class="modal-actions"><button class="btn-secondary" onclick="closeModal('modal-facture-apercu')">Annuler</button><button id="fact-apercu-envoyer" class="btn-teal" onclick="confirmerEnvoiFacture()">Confirmer l’envoi</button></div>
  </div>
 </div>
 <!-- MODALS -->
@@ -2942,12 +2961,12 @@ async function sauverSoumissionManuel(silencieux=false){
   if(!currentSoumission){await creerSoumission();return;}
   const body={frais_deplacement:parseFloat(document.getElementById('soum-deplacement').value)||0,frais_postprod:parseFloat(document.getElementById('soum-postprod').value)||0,remise:parseFloat(document.getElementById('soum-remise').value)||0,prix_base_manuel:prixManuelSoumAEnregistrer(),montant_acompte:parseFloat(document.getElementById('soum-acompte').value)||0,stripe_acompte_url:document.getElementById('soum-stripe').value,notes:document.getElementById('soum-notes').value,statut:document.getElementById('soum-statut-doc').value||'BROUILLON',entreprise:document.getElementById('soum-entreprise').value,personne_contact:document.getElementById('soum-contact').value,nom_projet:document.getElementById('soum-nom-projet').value,date_souhaitee:document.getElementById('soum-date-souhaitee').value,date_confirmee:document.getElementById('soum-date-confirmee').value,heure_intervention:document.getElementById('soum-heure').value,duree_estimee:document.getElementById('soum-duree').value,mode_paiement:document.getElementById('soum-mode-paiement').value,statut_paiement:document.getElementById('soum-statut-paiement').value,statut_pdf_soumission:document.getElementById('soum-statut-pdf-soum').value,statut_pdf_facture:document.getElementById('soum-statut-pdf-fact').value,date_livraison:document.getElementById('soum-date-livraison').value,date_relance:document.getElementById('soum-date-relance').value,satisfaction:currentSatisfaction||null,projet_id:currentLead.id,adresse_projet:document.getElementById('soum-adresse-projet').value,adresse_facturation:document.getElementById('soum-meme-adresse').checked?document.getElementById('soum-adresse-projet').value:document.getElementById('soum-adresse-facturation').value};
   await apiPut(`/api/crm/soumissions/${currentSoumission.id}`,body);Object.assign(currentSoumission,body);clearUnsaved();await chargerProjets();renderFluxStatut(currentLead.statut);
-  if(currentFacture?.id){const factBody={frais_deplacement:parseFloat(document.getElementById('soum-deplacement').value)||0,autres_frais:parseFloat(document.getElementById('soum-postprod').value)||0,acompte_recu:parseFloat(document.getElementById('soum-acompte').value)||0,remise:parseFloat(document.getElementById('soum-remise').value)||0,prix_base_manuel:prixManuelSoumAEnregistrer(),notes:currentFacture.notes||'',statut:currentFacture.statut||'BROUILLON'};await apiPut(`/api/crm/factures/${currentFacture.id}`,factBody);Object.assign(currentFacture,factBody);}
+
   if(!silencieux)showNotif('✅ Soumission sauvegardée — Projet créé/mis à jour','success');
 }
 function apercuSoumission(){if(!currentSoumission){showNotif("⚠️ Créez d'abord la soumission","warning");return;}window.open(`${API}/api/crm/soumissions/${currentSoumission.id}/apercu`,'_blank');}
-function apercuFacture(){if(!currentFacture){showNotif("⚠️ Créez d'abord la facture","warning");return;}window.open(`${API}/api/crm/factures/${currentFacture.id}/apercu`,'_blank');}
-function imprimerPDF(t){const u=t==='soumission'?`${API}/api/crm/soumissions/${currentSoumission?.id}/apercu`:`${API}/api/crm/factures/${currentFacture?.id}/apercu`;const w=window.open(u,'_blank');if(w)w.onload=()=>w.print();}
+async function apercuFacture(){if(!currentFacture)return;const tab=window.open('about:blank','_blank');if(!tab)return;if(!currentFacture.finalisee&&!(await sauverFactureManuel(true))){tab.close();return;}tab.location=API+'/api/crm/factures/'+currentFacture.id+'/apercu';}
+async function imprimerPDF(t){if(t==='soumission'){const w=window.open(API+'/api/crm/soumissions/'+currentSoumission?.id+'/apercu','_blank');if(w)w.onload=()=>w.print();return;}const tab=window.open('about:blank','_blank');if(!tab)return;if(!currentFacture?.id||(!currentFacture.finalisee&&!(await sauverFactureManuel(true)))){tab.close();return;}tab.location=API+'/api/crm/factures/'+currentFacture.id+'/apercu';tab.onload=()=>{try{tab.print();}catch(e){}};}
 async function genererStripe(){
   if(!currentSoumission)return;
   const m=parseFloat(document.getElementById('soum-acompte').value)||0;
@@ -3140,14 +3159,16 @@ async function genererStripeProjet(){
 }
 function copierStripeProjet(){const url=document.getElementById('projet-stripe-url').value;if(!url)return;navigator.clipboard.writeText(url).then(()=>showNotif('✅ Lien copié !','success'));}
 async function genererStripeFacture(){
-  if(!currentFacture?.id){showNotif("⚠️ Créez la facture d'abord","warning");return;}
-  const montant=parseFloat(document.getElementById('fact-stripe-montant').value)||0;
-  if(montant<=0){showNotif("⚠️ Entrez un montant","warning");return;}
-  const btn=event.target;btn.innerHTML='<span class="spinner"></span>';btn.disabled=true;
-  const d=await apiPost(`/api/crm/factures/${currentFacture.id}/stripe`,{montant});
-  btn.textContent='⚡ Générer';btn.disabled=false;
+ if(!currentFacture?.id||currentFacture.finalisee)return;
+ const btn=event.target;btn.disabled=true;
+ try{
+  if(!(await sauverFactureManuel(true)))return;
+  const montant=currentFacture.fin.solde/100;
+  if(montant<=0)return;
+  const d=await apiPost('/api/crm/factures/'+currentFacture.id+'/stripe',{montant});
   if(d.success&&d.stripe_url){document.getElementById('fact-stripe-url').value=d.stripe_url;document.getElementById('fact-stripe-open').href=d.stripe_url;document.getElementById('fact-stripe-result').style.display='block';showNotif('✅ Lien Stripe facture généré !','success');}
   else showNotif('❌ '+(d.error||'Erreur Stripe'),'error');
+ }finally{btn.disabled=false;}
 }
 function copierStripeFacture(){const url=document.getElementById('fact-stripe-url').value;if(!url)return;navigator.clipboard.writeText(url).then(()=>showNotif('✅ Lien copié !','success'));}
 function copierLienGalerie(){const url=`https://capturair.com/client.html?token=${currentProjet?.token_acces}`;navigator.clipboard.writeText(url).then(()=>showNotif('✅ Lien copié !','success'));}
@@ -3166,64 +3187,106 @@ async function uploaderFichiersListe(files){
 async function supprimerMedia(id,nom){if(!confirm(`Supprimer ${nom} ?`))return;const d=await apiDelete(`/api/crm/medias/${id}`);if(d.success){showNotif('✅ Média supprimé','success');chargerProjetDossier();}else showNotif('❌ '+d.error,'error');}
 
 // ══ FACTURE ════════════════════════════════════════════════════════════
+let factApercu=null,factEnvoiEnCours=false;
+const factEl=id=>document.getElementById(id);
 async function creerFacture(){
-  if(!currentLead)return;
-  const s=soumissions.find(s=>s.projet_id===currentLead.id);
-  const d=await apiPost('/api/crm/factures',{projet_id:currentLead.id,num_soumission:s?.num_soumission||'',acompte_recu:s?.montant_acompte||0});
-  if(d.success){
-    await chargerFactures();
-    currentFacture=factures.find(f=>f.id===d.id)||{id:d.id,num_facture:d.num_facture,statut:'BROUILLON',projet_id:currentLead.id,acompte_recu:s?.montant_acompte||0};
-    showNotif('✅ Facture créée — '+d.num_facture,'success');
-    document.getElementById('fact-empty-state').style.display='none';
-    document.getElementById('fact-form-content').style.display='block';
-    document.getElementById('fact-num').textContent=d.num_facture||'';
-    calculerFacture();
-  } else showNotif('❌ '+(d.error||'Erreur'),'error');
+ if(!currentLead)return;
+ const s=soumissions.find(s=>s.projet_id===currentLead.id);
+ const d=await apiPost('/api/crm/factures',{projet_id:currentLead.id,num_soumission:s?.num_soumission||''});
+ if(d.success){showNotif('✅ Facture créée — '+d.num_facture,'success');await chargerFactureDossier();}
+ else showNotif('❌ '+(d.error||'Erreur'),'error');
 }
 async function chargerFactureDossier(){
-  if(!currentLead)return;
-  await chargerFactures();
-  currentFacture=factures.find(f=>f.projet_id===currentLead.id||f.num_facture===currentLead.num_soumission)||null;
-  if(!currentFacture){document.getElementById('fact-num').textContent='';document.getElementById('fact-empty-state').style.display='block';document.getElementById('fact-form-content').style.display='none';return;}
-  document.getElementById('fact-empty-state').style.display='none';
-  document.getElementById('fact-form-content').style.display='block';
-  document.getElementById('fact-num').textContent=currentFacture.num_facture||'';
-  const soumLiee=soumissions.find(s=>s.projet_id===currentLead.id);
-  document.getElementById('fact-deplacement').value=currentFacture.frais_deplacement>0?currentFacture.frais_deplacement:(soumLiee?.frais_deplacement||'');
-  document.getElementById('fact-autres').value=currentFacture.autres_frais>0?currentFacture.autres_frais:(soumLiee?.frais_postprod||'');
-  document.getElementById('fact-acompte').value=currentFacture.acompte_recu>0?currentFacture.acompte_recu:(soumLiee?.montant_acompte||'');
-  document.getElementById('fact-remise').value=currentFacture.remise>0?currentFacture.remise:(soumLiee?.remise||'');
-  document.getElementById('fact-prix-forfait').value=(currentFacture.prix_base_manuel>0)?currentFacture.prix_base_manuel:((soumLiee?.prix_base_manuel>0)?soumLiee.prix_base_manuel:getPrixBase());
-  document.getElementById('fact-notes').value=currentFacture.notes||soumLiee?.notes||'';
-  calculerFacture();
+ if(!currentLead)return;
+ const leadId=currentLead.id;
+ await chargerFactures();
+ if(currentLead?.id!==leadId)return;
+ const f=factures.find(f=>f.projet_id===leadId)||null;
+ currentFacture=null;
+ factEl('fact-empty-state').style.display=f?'none':'block';factEl('fact-form-content').style.display='none';
+ if(!f){factEl('fact-num').textContent='';return;}
+ const d=await apiGet('/api/crm/factures/'+f.id);
+ if(currentLead?.id!==leadId)return;
+ if(!d.facture?.fin){showNotif('❌ '+(d.error||'Données de facture indisponibles'),'error');return;}
+ currentFacture=d.facture;afficherFacture(currentFacture);
+}
+function afficherFacture(f){
+ factEl('fact-form-content').style.display='block';factEl('fact-empty-state').style.display='none';
+ factEl('fact-num').textContent=f.num_facture+(f.finalisee?' · ACQUITTÉE':'');
+ factEl('fact-nom-forfait').value=f.type_service||'Service';
+ factEl('fact-projet-nom').textContent='Projet : '+(f.projet_nom||'—');
+ const m=f.fin;
+ for(const [id,val] of [['fact-prix-forfait',m.base],['fact-remise',m.remise],['fact-deplacement',m.dep],['fact-autres',m.autres],['fact-acompte',m.acompte],['fact-tranche-auto',m.auto],['fact-tranche-manuelle',m.manuel]])factEl(id).value=(val/100).toFixed(2);
+ factEl('fact-acompte-source').textContent=m.acompte_lie?'Acompte confirmé dans la soumission':'Saisie manuelle confirmée';
+ factEl('fact-tranche-source').textContent=m.origine||'Aucun versement automatique reconnu';
+ factEl('fact-notes').value=f.notes||'';
+ factEl('fact-confirme').checked=false;
+ factEl('fact-cloturer').checked=true;
+ for(const id of ['fact-prix-forfait','fact-remise','fact-deplacement','fact-autres','fact-notes','fact-tranche-manuelle'])factEl(id).readOnly=f.finalisee;
+ factEl('fact-acompte').readOnly=f.finalisee||m.acompte_lie;
+ factEl('fact-save').disabled=f.finalisee;
+ calculerFacture();
+ if(f.stripe_url&&m.solde>0&&!f.finalisee){factEl('fact-stripe-url').value=f.stripe_url;factEl('fact-stripe-open').href=f.stripe_url;factEl('fact-stripe-result').style.display='block';}
+}
+function factC(id){const n=Number(factEl(id).value);return Number.isFinite(n)&&n>=0?Math.round(n*100):0;}
+function calcFactureEcran(){
+ const f=currentFacture,base=factC('fact-prix-forfait'),remise=factC('fact-remise'),dep=factC('fact-deplacement'),autres=factC('fact-autres'),acompte=factC('fact-acompte'),manuel=factC('fact-tranche-manuelle'),tranche=Math.max(f.fin.auto,manuel),ht=Math.max(0,base-remise)+dep+autres,tps=Math.round(ht*.05),tvq=Math.round(ht*.09975),total=ht+tps+tvq,recu=acompte+tranche,solde=Math.max(0,total-recu),trop=Math.max(0,recu-total);
+ return {base,remise,dep,autres,acompte,manuel,tranche,ht,tps,tvq,total,recu,solde,trop};
 }
 function calculerFacture(){
-  const b=prixBaseFact();
-  const remise=parseFloat(document.getElementById('fact-remise')?.value)||0;
-  const bNet=Math.max(0,b-remise);
-  const d=parseFloat(document.getElementById('fact-deplacement').value)||0,a=parseFloat(document.getElementById('fact-autres').value)||0,ac=parseFloat(document.getElementById('fact-acompte').value)||0;
-  const{s,t,q,tot}=calcMtx(bNet,d,a);const sol=tot-ac;
-  document.getElementById('fact-fin-table').innerHTML=`<tr><td>${currentLead?.type_service||'Service'}</td><td>${fmt(b)}</td></tr>${remise>0?`<tr style="color:var(--green)"><td>Remise</td><td>-${fmt(remise)}</td></tr><tr><td><strong>Prix net</strong></td><td><strong>${fmt(bNet)}</strong></td></tr>`:''}${d>0?`<tr><td>Frais de déplacement</td><td>${fmt(d)}</td></tr>`:''} ${a>0?`<tr><td>Autres frais</td><td>${fmt(a)}</td></tr>`:''}<tr style="color:var(--gray)"><td>Sous-total</td><td>${fmt(s)}</td></tr><tr style="color:var(--gray)"><td>TPS (5%) — 782828008RT0002</td><td>${fmt(t)}</td></tr><tr style="color:var(--gray)"><td>TVQ (9,975%) — 4016921721TQ0001</td><td>${fmt(q)}</td></tr><tr class="fin-total"><td>💰 TOTAL (taxes incluses)</td><td>${fmt(tot)}</td></tr>${ac>0?`<tr style="color:var(--gray)"><td>Acompte reçu</td><td>— ${fmt(ac)}</td></tr><tr class="fin-solde"><td>💳 SOLDE À PAYER</td><td>${fmt(sol)}</td></tr>`:''}`;
-  const soldeStripe=sol>0?sol:tot;
-  const factStripeInput=document.getElementById('fact-stripe-montant');
-  if(factStripeInput&&soldeStripe>0) factStripeInput.value=soldeStripe.toFixed(2);
-  document.getElementById('fact-stripe-result').style.display='none';
+ if(!currentFacture?.fin)return;
+ const f=currentFacture,m=calcFactureEcran(),fmtC=n=>fmt(n/100);
+ const rows=[['Forfait',m.base],['Remise',-m.remise],['Frais de déplacement',m.dep],['Autres frais',m.autres],['Sous-total',m.ht],['TPS (5 %)',m.tps],['TVQ (9,975 %)',m.tvq],['TOTAL TTC',m.total],['1re tranche — acompte reçu',m.acompte],['2e tranche — autres versements reçus',m.tranche],['Total reçu',m.recu],['SOLDE À PAYER',m.solde]];
+ if(m.trop)rows.push(['Trop-perçu',m.trop]);
+ factEl('fact-fin-table').innerHTML=rows.map(([label,val])=>'<tr class="'+(label==='TOTAL TTC'?'fin-total':label==='SOLDE À PAYER'?'fin-solde':'')+'"><td>'+label+'</td><td>'+fmtC(val)+'</td></tr>').join('');
+ const changed=m.manuel!==f.fin.manuel||(!f.fin.acompte_lie&&m.acompte!==f.fin.acompte);
+ factEl('fact-confirm-label').style.display=changed?'block':'none';
+ const alerte=m.trop?'Trop-perçu : vérifiez les montants.':f.fin.alerte|| (f.galerie_attente?'Virement galerie en attente de vérification.':'');
+ factEl('fact-alerte').textContent=alerte;
+ factEl('fact-stripe-montant').value=(m.solde/100).toFixed(2);
+ factEl('fact-stripe-section').style.display=m.solde>=50&&f.config.stripe&&!alerte&&!f.finalisee?'block':'none';
+ factEl('fact-stripe-result').style.display='none';
+ factEl('fact-cloture-zone').style.display=m.solde===0&&m.total>0&&!alerte&&!f.finalisee?'block':'none';
+ factEl('fact-send').textContent=m.solde===0&&m.total>0?'📧 Envoyer facture acquittée':'📧 Envoyer';
 }
 async function sauverFactureManuel(silencieux=false){
-  if(!currentFacture){await creerFacture();return;}
-  const body={frais_deplacement:parseFloat(document.getElementById('fact-deplacement').value)||0,autres_frais:parseFloat(document.getElementById('fact-autres').value)||0,acompte_recu:parseFloat(document.getElementById('fact-acompte').value)||0,remise:parseFloat(document.getElementById('fact-remise').value)||0,prix_base_manuel:prixManuelFactAEnregistrer(),notes:document.getElementById('fact-notes').value,statut:'BROUILLON'};
-  await apiPut(`/api/crm/factures/${currentFacture.id}`,body);Object.assign(currentFacture,body);if(!silencieux)showNotif('✅ Facture sauvegardée','success');
+ if(!currentFacture?.id)return false;
+ if(currentFacture.finalisee)return true;
+ const m=calcFactureEcran(),id=currentFacture.id,changed=m.manuel!==currentFacture.fin.manuel||(!currentFacture.fin.acompte_lie&&m.acompte!==currentFacture.fin.acompte);
+ if(changed&&!factEl('fact-confirme').checked){showNotif('⚠️ Confirmez les encaissements manuels','warning');return false;}
+ const b={prix_base_manuel:m.base/100,remise:m.remise/100,frais_deplacement:m.dep/100,autres_frais:m.autres/100,acompte_recu:m.acompte/100,tranche_manuelle:m.manuel/100,paiement_confirme:factEl('fact-confirme').checked,notes:factEl('fact-notes').value};
+ const d=await apiPut('/api/crm/factures/'+id,b);
+ if(!d.success){showNotif('❌ '+(d.error||'Erreur de sauvegarde'),'error');return false;}
+ if(currentFacture?.id!==id)return false;
+ const cloture=factEl('fact-cloturer').checked;currentFacture=d.facture;afficherFacture(currentFacture);factEl('fact-cloturer').checked=cloture;
+ if(!silencieux)showNotif('✅ Facture sauvegardée','success');return true;
 }
 async function dupliquerFacture(){if(!currentFacture)return;const d=await apiPost(`/api/crm/factures/${currentFacture.id}/dupliquer`,{});if(d.success){showNotif('✅ Facture dupliquée — '+d.num_facture,'success');await chargerFactures();chargerFactureDossier();}else showNotif('❌ '+d.error,'error');}
 function supprimerFacture(){pendingDelete={type:'facture',id:currentFacture?.id};document.getElementById('delete-title').textContent='🗑️ Supprimer la facture';document.getElementById('delete-msg').textContent=`Supprimer ${currentFacture?.num_facture} ?`;document.getElementById('modal-confirm-delete').classList.add('active');}
 async function envoyerFacture(){
-  await sauverFactureManuel(true);
-  const c=document.getElementById('fact-conditions').checked;
-  document.getElementById('confirm-envoi-title').textContent='📧 Envoyer la facture';
-  document.getElementById('confirm-envoi-msg').innerHTML=`La facture <strong>${currentFacture?.num_facture}</strong> sera envoyée à <strong>${currentLead?.courriel}</strong>.`;
-  document.getElementById('confirm-envoi-warning').style.display=!c?'flex':'none';
-  pendingEnvoi={type:'facture'};
-  document.getElementById('modal-confirm-envoi').classList.add('active');
+ if(factEnvoiEnCours||!currentFacture?.id)return;
+ factEnvoiEnCours=true;
+ try{
+  if(!currentFacture.finalisee&&!(await sauverFactureManuel(true)))return;
+  const f=currentFacture,id=f.id,cloturer=!f.finalisee&&f.fin.solde===0&&f.fin.total>0&&!f.fin.alerte&&!f.galerie_attente&&factEl('fact-cloturer').checked,joindre_conditions=factEl('fact-conditions').checked;
+  const b={cloturer,joindre_conditions},d=await apiPost('/api/crm/factures/'+id+'/envoyer',{...b,apercu:true});
+  if(!d.success){showNotif('❌ '+(d.error||'Aperçu indisponible'),'error');return;}
+  if(currentFacture?.id!==id)return;
+  factApercu={id,...b,preview_key:d.preview_key};
+  factEl('fact-apercu-to').textContent=d.destinataire;factEl('fact-apercu-subject').textContent=d.sujet;factEl('fact-apercu-frame').srcdoc=d.html;
+  factEl('fact-apercu-cloture').textContent=cloturer?'Le dossier sera marqué Payé complet après envoi.':'Vérifiez le contenu avant envoi.';
+  factEl('modal-facture-apercu').classList.add('active');
+ }finally{factEnvoiEnCours=false;}
+}
+async function confirmerEnvoiFacture(){
+ const a=factApercu;if(factEnvoiEnCours||!a||currentFacture?.id!==a.id)return;
+ factEnvoiEnCours=true;factEl('fact-apercu-envoyer').disabled=true;
+ try{
+  const d=await apiPost('/api/crm/factures/'+a.id+'/envoyer',a);
+  closeModal('modal-facture-apercu');factApercu=null;
+  if(d.success){showNotif(d.cloture?'✅ Facture acquittée envoyée — dossier payé':'✅ Facture envoyée','success');if(d.cloture&&currentLead){currentLead.statut='Payé complet';renderFluxStatut(currentLead.statut);}await chargerLeads();await chargerFactureDossier();}
+  else showNotif('❌ '+(d.error||'Erreur d’envoi'),'error');
+ }finally{factEnvoiEnCours=false;factEl('fact-apercu-envoyer').disabled=false;}
 }
 async function confirmerEnvoi(){
   if(!pendingEnvoi)return;
@@ -3264,8 +3327,8 @@ function renderFactures(){
   const tbody=document.getElementById('factures-tbody');
   if(!factures.length){tbody.innerHTML=`<tr><td colspan="7"><div class="empty-state"><div class="empty-state-icon">📄</div><div>Aucune facture</div></div></td></tr>`;return;}
   tbody.innerHTML=factures.map(f=>{
-    const b=(f.prix_base_manuel>0)?f.prix_base_manuel:(f.prix_base||0);const bNet=Math.max(0,b-(f.remise||0));const tot=((bNet+(f.frais_deplacement||0)+(f.autres_frais||0))*1.14975).toFixed(2);const sol=(parseFloat(tot)-(f.acompte_recu||0)).toFixed(2);
-    return `<tr onclick="ouvrirDossierDoc('${f.projet_id}','facture')"><td><strong>${f.num_facture||'—'}</strong></td><td>${f.client_nom||'—'}</td><td style="font-size:12px;">${f.type_service||'—'}</td><td>${b>0?fmt(parseFloat(tot)):'—'}</td><td style="color:var(--blue);font-weight:600;">${parseFloat(sol)>0?fmt(parseFloat(sol)):'✅ Soldé'}</td><td>${badgeDoc(f.statut)}</td><td onclick="event.stopPropagation()"><button class="btn-secondary" style="padding:5px 10px;font-size:11px;" onclick="window.open('${API}/api/crm/factures/${f.id}/apercu','_blank')">👁️</button></td></tr>`;
+    const m=f.fin,tot=m?m.total/100:null,sol=m?m.solde/100:null;
+    return `<tr onclick="ouvrirDossierDoc('${f.projet_id}','facture')"><td><strong>${f.num_facture||'—'}</strong></td><td>${f.client_nom||'—'}</td><td style="font-size:12px;">${f.type_service||'—'}</td><td>${tot!==null?fmt(tot):'—'}</td><td style="color:var(--blue);font-weight:600;">${sol===null?'À vérifier':m.alerte?'À vérifier':sol>0?fmt(sol):m.total>0?'✅ Soldé':'—'}</td><td>${badgeDoc(f.statut)}</td><td onclick="event.stopPropagation()"><button class="btn-secondary" style="padding:5px 10px;font-size:11px;" onclick="window.open('${API}/api/crm/factures/${f.id}/apercu','_blank')">👁️</button></td></tr>`;
   }).join('');
 }
 function renderUtilisateurs(){
