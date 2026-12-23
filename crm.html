@@ -751,6 +751,11 @@
             <div id="upload-progress" style="display:none;margin-top:12px;">
               <div style="font-size:13px;color:var(--blue);">⏳ Upload en cours... <span id="upload-progress-text"></span></div>
             </div>
+            <div id="media-storage-summary" style="font-size:13px;color:var(--gray);margin-top:14px;" aria-live="polite"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+              <button type="button" class="btn-secondary" id="media-storage-refresh" onclick="rafraichirStockageMedia()">🔍 Analyser le stockage</button>
+              <button type="button" class="btn-danger" id="media-delete-all" style="display:none" onclick="demanderViderMedias()">🗑️ Supprimer tous les médias</button>
+            </div>
             <div class="media-grid" id="media-grid"></div>
           </div>
         </div>
@@ -1957,6 +1962,19 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-delete-secure">
+  <div class="modal-box" style="max-width:520px;" role="dialog" aria-modal="true" aria-labelledby="secure-delete-title">
+    <div id="secure-delete-title" class="modal-title"></div>
+    <div id="secure-delete-text" style="font-size:14px;line-height:1.65;white-space:pre-line;"></div>
+    <label id="secure-delete-ack-wrap" style="display:none;align-items:flex-start;gap:9px;margin-top:18px;font-size:13px;">
+      <input type="checkbox" id="secure-delete-ack" onchange="updateSecureDeleteButton()"> Je comprends les conséquences de cette suppression définitive.
+    </label>
+    <div class="modal-actions">
+      <button type="button" class="btn-secondary" id="secure-delete-cancel" onclick="closeModal('modal-delete-secure')">Annuler</button>
+      <button type="button" class="btn-danger" id="secure-delete-run" onclick="runSecureDelete()">Supprimer</button>
+    </div>
+  </div>
+</div>
 <div class="modal-overlay" id="modal-confirm-delete">
   <div class="modal-box" style="max-width:380px;">
     <div class="modal-title" id="delete-title">🗑️ Confirmer</div>
@@ -2162,7 +2180,7 @@ function verifierTokenExpire(){
 async function apiGet(p){if(!authToken){return{};}if(verifierTokenExpire()){sessionExpired();return{};}try{const r=await fetch(`${API}${p}`,{headers:hdrs()});if(r.status===401){sessionExpired();return{};}return r.json();}catch(e){console.error('apiGet error:',e);return{};}}
 async function apiPost(p,b){if(!authToken){return{};}if(verifierTokenExpire()){sessionExpired();return{};}try{const r=await fetch(`${API}${p}`,{method:'POST',headers:hdrs(),body:JSON.stringify(b)});if(r.status===401){sessionExpired();return{};}return r.json();}catch(e){console.error('apiPost error:',e);return{};}}
 async function apiPut(p,b){if(!authToken){return{};}if(verifierTokenExpire()){sessionExpired();return{};}try{const r=await fetch(`${API}${p}`,{method:'PUT',headers:hdrs(),body:JSON.stringify(b)});if(r.status===401){sessionExpired();return{};}return r.json();}catch(e){console.error('apiPut error:',e);return{};}}
-async function apiDelete(p){if(!authToken){return{};}if(verifierTokenExpire()){sessionExpired();return{};}try{const r=await fetch(`${API}${p}`,{method:'DELETE',headers:hdrs()});if(r.status===401){sessionExpired();return{};}return r.json();}catch(e){console.error('apiDelete error:',e);return{};}}
+async function apiDelete(p,b){if(!authToken){return{};}if(verifierTokenExpire()){sessionExpired();return{};}try{const r=await fetch(`${API}${p}`,{method:'DELETE',headers:hdrs(),...(b?{body:JSON.stringify(b)}:{})});if(r.status===401){sessionExpired();return{};}return r.json();}catch(e){console.error('apiDelete error:',e);return{};}}
 function sessionExpired(){smsResetAccess();const t=sessionStorage.getItem('crm_token');if(!t)return;if(!document.getElementById('app').classList.contains('visible'))return;document.getElementById('modal-session-expiree').classList.add('active');}
 
 async function chargerLeads(){try{const d=await apiGet('/api/crm/leads');if(d.leads!==undefined)leads=d.leads||[];document.getElementById('badge-leads').textContent=leads.filter(l=>l.statut!=='Fermé').length;}catch(e){console.error('chargerLeads',e);}}
@@ -2805,15 +2823,67 @@ async function appliquerStatut(){
   closeModal('modal-statut');showNotif('✅ Statut mis à jour','success');await chargerLeads();
 }
 async function dupliquerLead(){if(!currentLead)return;const d=await apiPost(`/api/crm/leads/${currentLead.id}/dupliquer`,{});if(d.success){showNotif('✅ Dossier dupliqué','success');await chargerLeads();renderDashboard();}else showNotif('❌ '+d.error,'error');}
-function supprimerLead(){pendingDelete={type:'lead',id:currentLead.id};document.getElementById('delete-title').textContent='🗑️ Supprimer le dossier';document.getElementById('delete-msg').textContent=`Supprimer ${currentLead.prenom} ${currentLead.nom} ? Irréversible.`;document.getElementById('modal-confirm-delete').classList.add('active');}
+let secureDeleteAction=null,secureDeleteBusy=false,secureDeleteCheck=false;
+function updateSecureDeleteButton(){
+ const b=document.getElementById('secure-delete-run');
+ b.disabled=secureDeleteBusy||(secureDeleteCheck&&!document.getElementById('secure-delete-ack').checked);
+ b.style.opacity=b.disabled?'.5':'1';
+}
+function openSecureDelete(title,msg,label,ack,action){
+ secureDeleteAction=action;secureDeleteCheck=ack;secureDeleteBusy=false;
+ document.getElementById('secure-delete-title').textContent=title;
+ document.getElementById('secure-delete-text').textContent=msg;
+ document.getElementById('secure-delete-ack-wrap').style.display=ack?'flex':'none';
+ document.getElementById('secure-delete-ack').checked=false;
+ document.getElementById('secure-delete-run').textContent=label;
+ document.getElementById('secure-delete-cancel').disabled=false;
+ updateSecureDeleteButton();document.getElementById('modal-delete-secure').classList.add('active');
+}
+async function runSecureDelete(){
+ if(secureDeleteBusy||!secureDeleteAction||(secureDeleteCheck&&!document.getElementById('secure-delete-ack').checked))return;
+ secureDeleteBusy=true;updateSecureDeleteButton();document.getElementById('secure-delete-cancel').disabled=true;
+ try{await secureDeleteAction();}catch(e){showNotif('❌ '+(e.message||'Erreur de suppression'),'error');}
+ finally{secureDeleteBusy=false;document.getElementById('secure-delete-cancel').disabled=false;updateSecureDeleteButton();}
+}
+function afficherBlocageMedias(d){
+ const p=d.blocks?.[0];
+ openSecureDelete('🛡️ Suppression impossible',`Ce dossier contient encore ${d.medias||0} média(s) référencé(s) et ${d.fichiers||0} fichier(s) dans R2.\n\nVeuillez supprimer les médias de tous les projets concernés avant de supprimer le dossier.`,'📂 Accéder aux médias',false,async()=>{
+   closeModal('modal-delete-secure');
+   if(p){projetSuppressionCible=p.id;await chargerProjets();}
+   switchTab('projet');
+ });
+}
+async function supprimerLead(){
+ if(!currentLead)return;
+ const id=currentLead.id,nom=[currentLead.prenom,currentLead.nom].join(' ');
+ const d=await apiGet('/api/crm/leads/'+encodeURIComponent(id)+'/suppression');
+ if(currentLead?.id!==id)return;
+ if(!d.success){showNotif('❌ '+(d.error||'Vérification impossible. Aucune suppression effectuée.'),'error');return;}
+ if(d.medias||d.fichiers){afficherBlocageMedias(d);return;}
+ afficherConfirmationDossier(id,nom,d);
+}
+function afficherConfirmationDossier(id,nom,d){
+ const docs=!!(d.factures||d.soumissions);
+ openSecureDelete(docs?'⚠️ Documents de facturation':'🗑️ Supprimer le dossier',
+  docs?`Le dossier ${nom} contient ${d.factures} facture(s) et ${d.soumissions} soumission(s).\n\nLa suppression est définitive. Sauvegardez les documents avant de poursuivre.`:`Supprimer définitivement le dossier ${nom} ?`,
+  docs?'Supprimer quand même':'Supprimer',docs,async()=>{
+   const result=await apiDelete('/api/crm/leads/'+encodeURIComponent(id),{confirmer_documents:docs});
+   if(result.code==='MEDIAS_PRESENTS'){afficherBlocageMedias(result);return;}
+   if(result.code==='DOCUMENTS_PRESENTS'){afficherConfirmationDossier(id,nom,result);return;}
+   if(!result.success)throw new Error(result.error||'Suppression non confirmée');
+   closeModal('modal-delete-secure');await Promise.all([chargerLeads(),chargerProjets(),chargerSoumissions(),chargerFactures()]);showPage('leads');showNotif('✅ Dossier supprimé','success');
+  });
+}
 async function executeDelete(){
-  if(!pendingDelete)return;
-  try{
-    if(pendingDelete.type==='lead'){await apiDelete(`/api/crm/leads/${pendingDelete.id}`);await chargerLeads();showPage('leads');showNotif('✅ Supprimé','success');}
-    else if(pendingDelete.type==='soumission'){await apiDelete(`/api/crm/soumissions/${pendingDelete.id}`);currentSoumission=null;await chargerSoumissions();showNotif('✅ Soumission supprimée','success');chargerSoumissionDossier();}
-    else if(pendingDelete.type==='facture'){await apiDelete(`/api/crm/factures/${pendingDelete.id}`);currentFacture=null;await chargerFactures();showNotif('✅ Facture supprimée','success');chargerFactureDossier();}
-  }catch(e){showNotif('❌ Erreur','error');}
-  closeModal('modal-confirm-delete');pendingDelete=null;
+ if(!pendingDelete)return;
+ const a=pendingDelete;
+ const paths={soumission:'soumissions',facture:'factures'};
+ if(!paths[a.type])return;
+ const result=await apiDelete('/api/crm/'+paths[a.type]+'/'+encodeURIComponent(a.id));
+ if(!result.success){showNotif('❌ '+(result.error||'Suppression non confirmée'),'error');return;}
+ closeModal('modal-confirm-delete');pendingDelete=null;
+ if(a.type==='soumission'){currentSoumission=null;await chargerSoumissions();showNotif('✅ Soumission supprimée','success');chargerSoumissionDossier();}
+ else{currentFacture=null;await chargerFactures();showNotif('✅ Facture supprimée','success');chargerFactureDossier();}
 }
 
 // ══ SOUMISSION ════════════════════════════════════════════════════════
@@ -3017,9 +3087,13 @@ async function envoyerSoumission(){
 }
 
 // ══ PROJET GALERIE ════════════════════════════════════════════════════
+let projetSuppressionCible=null;
 async function chargerProjetDossier(){
   if(!currentLead)return;
-  currentProjet=projets.find(p=>p.lead_id===currentLead.id||p.num_soumission===currentLead.num_soumission)||null;
+  currentProjet=(projetSuppressionCible?projets.find(p=>p.id===projetSuppressionCible):null)||projets.find(p=>p.lead_id===currentLead.id||p.num_soumission===currentLead.num_soumission)||null;
+  projetSuppressionCible=null;
+  document.getElementById('media-storage-summary').textContent='';
+  document.getElementById('media-delete-all').style.display='none';
   if(!currentProjet){
     document.getElementById('projet-num').textContent='';
     document.getElementById('projet-galerie-section').style.display='none';
@@ -3060,11 +3134,13 @@ async function chargerProjetDossier(){
     document.getElementById('projet-galerie-section').style.display='none';
   }
   renderMedias(medias);
+  rafraichirStockageMedia();
 }
 function renderMedias(medias){
   const grid=document.getElementById('media-grid');
   if(!medias.length){grid.innerHTML='<div style="font-size:13px;color:var(--gray);padding:12px 0;">Aucun média — uploadez des photos/vidéos ci-dessus</div>';return;}
-  grid.innerHTML=medias.map(m=>`<div class="media-item">${m.type==='VIDEO'?`<div style="background:#111;display:flex;align-items:center;justify-content:center;height:100%;"><span style="font-size:32px;">🎬</span></div>`:`<img src="${m.preview_url||''}" alt="${m.nom_fichier}" loading="lazy">`}<button class="media-item-del" onclick="supprimerMedia('${m.id}','${m.nom_fichier}')">✕</button><div style="position:absolute;bottom:4px;left:4px;background:rgba(0,0,0,0.6);color:white;font-size:9px;padding:2px 6px;border-radius:4px;">${m.nom_fichier?.split('.').pop()?.toUpperCase()||''}</div></div>`).join('');
+  grid.innerHTML=medias.map(m=>`<div class="media-item">${m.type==='VIDEO'?`<div style="background:#111;display:flex;align-items:center;justify-content:center;height:100%;"><span style="font-size:32px;">🎬</span></div>`:`<img src="${m.preview_url||''}" alt="${m.nom_fichier}" loading="lazy">`}<button class="media-item-del" data-media-index="${medias.indexOf(m)}">✕</button><div style="position:absolute;bottom:4px;left:4px;background:rgba(0,0,0,0.6);color:white;font-size:9px;padding:2px 6px;border-radius:4px;">${m.nom_fichier?.split('.').pop()?.toUpperCase()||''}</div></div>`).join('');
+  grid.querySelectorAll('[data-media-index]').forEach(btn=>{const m=medias[Number(btn.dataset.mediaIndex)];btn.onclick=()=>supprimerMedia(m.id,m.nom_fichier);});
 }
 async function sauverProjet(){
   if(!currentProjet?.id){showNotif("⚠️ Sauvegardez une soumission pour créer le projet","warning");return;}
@@ -3181,10 +3257,37 @@ async function uploaderFichiersListe(files){
   if(!currentProjet?.id){showNotif("⚠️ Sauvegardez une soumission pour créer le projet","warning");return;}
   const prog=document.getElementById('upload-progress');const txt=document.getElementById('upload-progress-text');prog.style.display='block';
   const total=files.length;let done=0;
-  for(const file of files){txt.textContent=`${done+1}/${total} — ${file.name}`;const fd=new FormData();fd.append('file',file);try{await fetch(`${API}/api/crm/projets/${currentProjet.id}/medias`,{method:'POST',headers:{'Authorization':`Bearer ${authToken}`},body:fd});done++;}catch(e){console.error(e);}}
+  for(const file of files){txt.textContent=`${done+1}/${total} — ${file.name}`;const fd=new FormData();fd.append('file',file);try{const response=await fetch(`${API}/api/crm/projets/${currentProjet.id}/medias`,{method:'POST',headers:{'Authorization':`Bearer ${authToken}`},body:fd});const result=await response.json();if(!response.ok||!result.success)throw new Error(result.error||'Upload non confirmé');done++;}catch(e){console.error(e);}}
   prog.style.display='none';showNotif(`✅ ${done}/${total} fichier(s) uploadé(s)`,done===total?'success':'warning');chargerProjetDossier();
 }
-async function supprimerMedia(id,nom){if(!confirm(`Supprimer ${nom} ?`))return;const d=await apiDelete(`/api/crm/medias/${id}`);if(d.success){showNotif('✅ Média supprimé','success');chargerProjetDossier();}else showNotif('❌ '+d.error,'error');}
+let mediaStockage=null,mediaStockageSeq=0;
+function tailleMedia(n){return new Intl.NumberFormat('fr-CA',{maximumFractionDigits:2}).format(n/1048576)+' Mo';}
+async function rafraichirStockageMedia(){
+ const id=currentProjet?.id,seq=++mediaStockageSeq,el=document.getElementById('media-storage-summary'),btn=document.getElementById('media-delete-all');
+ mediaStockage=null;btn.style.display='none';if(!id)return;
+ el.textContent='Analyse du stockage R2…';
+ const d=await apiGet('/api/crm/projets/'+encodeURIComponent(id)+'/stockage');
+ if(seq!==mediaStockageSeq||currentProjet?.id!==id)return;
+ if(!d.success){el.textContent=d.error||'Stockage non vérifié';return;}
+ mediaStockage={...d,id};el.textContent=`${d.medias} média(s) · ${d.fichiers} fichier(s) R2 · ${tailleMedia(d.octets)}${d.orphelins?' · ⚠️ '+d.orphelins+' fichier(s) orphelin(s) dans ce projet':''}`;
+ btn.style.display=(d.medias||d.fichiers)?'inline-flex':'none';
+}
+function demanderViderMedias(){
+ const s=mediaStockage;if(!s||s.id!==currentProjet?.id)return;
+ openSecureDelete('🗑️ Supprimer tous les médias',`Supprimer définitivement ${s.medias} média(s) et ${s.fichiers} fichier(s) R2 (${tailleMedia(s.octets)}) de ce projet, y compris ses fichiers orphelins ?\n\nLes liens de téléchargement ne fonctionneront plus. Les soumissions, factures et informations du client seront conservées.`,'Confirmer la suppression',true,async()=>{
+  const d=await apiPost('/api/crm/projets/'+encodeURIComponent(s.id)+'/medias/vider',{confirmer:true});
+  if(!d.success)throw new Error(d.error||'Suppression non confirmée');
+  closeModal('modal-delete-secure');showNotif('✅ Médias supprimés · '+tailleMedia(d.octets)+' libérés','success');if(currentProjet?.id===s.id){projetSuppressionCible=s.id;await chargerProjetDossier();}
+ });
+}
+function supprimerMedia(id,nom){
+ const pid=currentProjet?.id;
+ openSecureDelete('🗑️ Supprimer le média',`Supprimer définitivement ${nom} ?\n\nL’original, l’aperçu et les liens de téléchargement seront supprimés. Si la galerie a été envoyée, le client n’aura plus accès à ce fichier.`,'Supprimer',false,async()=>{
+  const d=await apiDelete('/api/crm/medias/'+encodeURIComponent(id));
+  if(!d.success)throw new Error(d.error||'Suppression non confirmée');
+  closeModal('modal-delete-secure');showNotif('✅ Média supprimé','success');if(currentProjet?.id===pid){projetSuppressionCible=pid;await chargerProjetDossier();}
+ });
+}
 
 // ══ FACTURE ════════════════════════════════════════════════════════════
 let factApercu=null,factEnvoiEnCours=false;
