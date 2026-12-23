@@ -502,7 +502,7 @@
       </div>
       <div class="prix-card" id="prix-card" style="display:none;">
         <div class="prix-value" id="prix-val">0.00 $</div>
-        <div class="prix-label">taxes incluses</div>
+        <div class="prix-label">solde à payer · taxes incluses</div>
       </div>
     </div>
   </div>
@@ -580,10 +580,20 @@
     <div id="recap-list"></div>
     <div style="padding:12px 0;border-bottom:1px solid var(--border);" id="recap-taxes"></div>
     <div class="recap-total-line">
-      <span class="recap-total-label">Total</span>
+      <span class="recap-total-label">Solde à payer</span>
       <span class="recap-total-val" id="recap-total-val"></span>
     </div>
-    <p style="font-size:11px;color:rgba(200,216,232,0.2);text-align:center;margin-top:14px;letter-spacing:0.5px;">PAIEMENT SÉCURISÉ STRIPE · VISA · MASTERCARD · APPLE PAY</p>
+    <div id="choix-paiement" style="margin:16px 0;display:grid;gap:10px">
+      <label id="choix-stripe" style="padding:12px;border:1px solid var(--border);border-radius:8px;cursor:pointer"><input type="radio" name="gal-mode" value="stripe" onchange="actualiserModePaiement()"> 💳 Carte bancaire — Stripe</label>
+      <label id="choix-interac" style="padding:12px;border:1px solid var(--border);border-radius:8px;cursor:pointer"><input type="radio" name="gal-mode" value="interac" onchange="actualiserModePaiement()"> 🏦 Virement Interac</label>
+    </div>
+    <div id="interac-instructions" style="display:none;padding:14px;background:#142538;border-radius:10px;font-size:14px;line-height:1.7">
+      <strong>Destinataire : CapturAir</strong>
+      <div id="interac-tel"></div><div id="interac-email"></div><div id="interac-auto"></div>
+      <div>Montant : <strong id="interac-montant"></strong></div>
+      <p style="margin-top:10px">Effectuez le virement depuis votre banque. Votre accès HD sera activé uniquement après confirmation de CapturAir.</p>
+    </div>
+    <p id="gal-paiement-message" style="font-size:13px;margin:12px 0;color:var(--muted)"></p>
     <button class="btn-confirmer" id="btn-payer-stripe" onclick="procederPaiement()">💳 Confirmer et payer en ligne</button>
     <button class="btn-retour" onclick="fermerRecap()">← Modifier ma sélection</button>
   </div>
@@ -665,6 +675,7 @@ window.addEventListener('scroll', () => {
     if (!res.ok || data.error) { showError(data.error || 'Galerie introuvable ou expirée.'); return; }
 
     projet = data.projet;
+    if(!projet.tarif||!projet.paiements){showError('Mise à jour du paiement en cours. Veuillez réessayer plus tard.');return;}
     document.title = `${projet.nom} — CapturAir`;
     document.getElementById('nav-projet').innerHTML = `<strong>${projet.nom}</strong>`;
     document.getElementById('hero-title').innerHTML = `Bonjour ${projet.client_nom} !<br><strong>est prête</strong>`;
@@ -723,6 +734,8 @@ function renderGalerie() {
 // ── SÉLECTION ─────────────────────────────────────────────────────────
 function toggleSelection(id, e) {
   if (e) e.stopPropagation();
+  if(projet?.interac_attente){showNotif("Virement en attente de confirmation.");return;}
+  if(projet?.statut==="PAYE"&&projet.tarif.variable){showNotif("Sélection déjà réglée.");return;}
   selections.has(id) ? selections.delete(id) : selections.add(id);
   const card = document.getElementById('card-'+id);
   const btn = card.querySelector('.select-btn');
@@ -736,6 +749,8 @@ function toggleSelection(id, e) {
 }
 
 function toutSelectionner() {
+  if(projet?.interac_attente){showNotif("Virement en attente de confirmation.");return;}
+  if(projet?.statut==="PAYE"&&projet.tarif.variable){showNotif("Sélection déjà réglée.");return;}
   const tous = medias.every(m => selections.has(m.id));
   if (tous) selections.clear(); else medias.forEach(m => selections.add(m.id));
   renderGalerie(); updateCounter(); sauvegarderSelection();
@@ -743,6 +758,7 @@ function toutSelectionner() {
 
 let saveTO = null;
 function sauvegarderSelection() {
+  if(projet?.interac_attente||(projet?.statut==="PAYE"&&projet.tarif.variable))return;
   clearTimeout(saveTO);
   saveTO = setTimeout(() => {
     fetch(`${API}/api/portail/galerie/${token}/selection`, {
@@ -753,63 +769,30 @@ function sauvegarderSelection() {
 }
 
 // ── PRIX ──────────────────────────────────────────────────────────────
-function calculerPrix() {
-  if (!projet) return {base:0,tps:0,tvq:0,total:0};
-  let base = 0;
-  if (projet.modele_prix === 'FORFAIT') {
-    base = projet.prix_base || 0;
-  } else {
-    const nbP = Array.from(selections).filter(id => medias.find(m=>m.id===id)?.type==='PHOTO').length;
-    const nbV = Array.from(selections).filter(id => medias.find(m=>m.id===id)?.type==='VIDEO').length;
-    const extras = Math.max(0, nbP - (projet.nb_photos_incluses||0));
-    base = (projet.prix_base||0) + extras*(projet.prix_par_photo||0) + nbV*(projet.prix_par_video||0);
-  }
-  const tps = base*0.05, tvq = base*0.09975;
-  return {base, tps, tvq, total: base+tps+tvq};
+function galeriePayee(){return ['DEJA_PAYE','PAYE','LIVRE'].includes(projet?.statut);}
+function calculerPrix(){
+ const t=projet.tarif,sel=medias.filter(m=>selections.has(m.id));
+ const extras=t.variable?Math.max(0,sel.filter(m=>m.type==='PHOTO').length-t.incluses)*t.photo_cents+sel.filter(m=>m.type==='VIDEO').length*t.video_cents:0;
+ const base=t.base_cents+extras,tps=Math.round(base*.05),tvq=Math.round(base*.09975),total=base+tps+tvq,acompte=Math.min(total,t.acompte_cents);
+ return {base:base/100,tps:tps/100,tvq:tvq/100,total:total/100,acompte:acompte/100,solde:galeriePayee()||t.soumission_payee?0:(total-acompte)/100};
 }
-
-function initBoutonPaiement() {
-  const btn = document.getElementById('btn-payer-bar');
-  if (projet && projet.statut === 'DEJA_PAYE') {
-    btn.textContent = '📥 Télécharger ma sélection';
-    btn.onclick = telechargerSelection;
-  } else {
-    btn.textContent = '💳 Procéder au paiement';
-    btn.onclick = ouvrirRecap;
-  }
+function initBoutonPaiement(){
+ const btn=document.getElementById('btn-payer-bar');
+ if(galeriePayee()){btn.textContent='📥 Télécharger ma sélection';btn.onclick=telechargerSelection;btn.disabled=false;}
+ else if(projet.interac_attente){btn.textContent='⏳ Virement en vérification';btn.disabled=true;}
+ else{btn.textContent='Choisir le mode de paiement';btn.onclick=ouvrirRecap;btn.disabled=false;}
+ const etape=document.querySelectorAll('.step-text')[3];if(etape)etape.textContent=galeriePayee()?'Paiement confirmé':'Choisissez votre paiement';
 }
-
-function updateCounter() {
-  const nb = selections.size, prix = calculerPrix();
-  document.getElementById('counter-val').textContent = nb;
-  const prixCard = document.getElementById('prix-card');
-  const bar = document.getElementById('payment-bar');
-
-  if (projet && projet.statut === 'DEJA_PAYE') {
-    prixCard.style.display = 'none';
-    if (nb > 0) {
-      bar.classList.add('visible');
-      document.getElementById('pay-titre').textContent = `${nb} photo${nb>1?'s':''} sélectionnée${nb>1?'s':''}`;
-      document.getElementById('pay-detail').textContent = 'Déjà payé — téléchargement direct disponible';
-      document.getElementById('pay-total').textContent = '✅ Payé';
-    } else {
-      bar.classList.remove('visible');
-    }
-    return;
-  }
-
-  prixCard.style.display = nb > 0 ? 'block' : 'none';
-  if (nb > 0) document.getElementById('prix-val').textContent = `${prix.total.toFixed(2)} $`;
-  if (nb > 0) {
-    bar.classList.add('visible');
-    document.getElementById('pay-titre').textContent = `${nb} photo${nb>1?'s':''} sélectionnée${nb>1?'s':''}`;
-    document.getElementById('pay-detail').textContent = `${prix.base.toFixed(2)}$ + TPS ${prix.tps.toFixed(2)}$ + TVQ ${prix.tvq.toFixed(2)}$`;
-    document.getElementById('pay-total').textContent = `${prix.total.toFixed(2)} $`;
-  } else {
-    bar.classList.remove('visible');
-  }
+function updateCounter(){
+ const nb=selections.size,prix=calculerPrix(),bar=document.getElementById('payment-bar'),prixCard=document.getElementById('prix-card');
+ document.getElementById('counter-val').textContent=nb;
+ prixCard.style.display=nb>0&&!galeriePayee()?'block':'none';
+ bar.classList.toggle('visible',nb>0||!!projet.interac_attente);
+ document.getElementById('prix-val').textContent=prix.solde.toFixed(2)+' $';
+ document.getElementById('pay-titre').textContent=nb+' média(s) sélectionné(s)';
+ document.getElementById('pay-detail').textContent=galeriePayee()?'Paiement confirmé — téléchargement HD':projet.interac_attente?'Virement déclaré — en attente de confirmation':('Total TTC '+prix.total.toFixed(2)+' $ · Acompte reçu −'+prix.acompte.toFixed(2)+' $');
+ document.getElementById('pay-total').textContent=galeriePayee()?'✅ Payé':prix.solde.toFixed(2)+' $';
 }
-
 async function telechargerSelection() {
   if (!selections.size) return;
   const btn = document.getElementById('btn-payer-bar');
@@ -840,44 +823,49 @@ async function telechargerSelection() {
 }
 
 // ── RÉCAP ─────────────────────────────────────────────────────────────
-function ouvrirRecap() {
-  if (!selections.size) return;
-  if (projet && projet.statut === 'DEJA_PAYE') { telechargerSelection(); return; }
-  const prix = calculerPrix();
-  const sel = medias.filter(m => selections.has(m.id));
-  document.getElementById('recap-list').innerHTML = sel.map(m => `
-    <div class="recap-item">
-      <span class="recap-icon">${m.type==='VIDEO'?'🎬':'📸'}</span>
-      <span class="recap-name">${m.nom_fichier}</span>
-      <span class="recap-prix">${m.type==='VIDEO'?(projet.prix_par_video||0):(projet.prix_par_photo||0)} $</span>
-    </div>`).join('');
-  document.getElementById('recap-taxes').innerHTML = `
-    <div class="recap-tax-line"><span>Sous-total</span><span>${prix.base.toFixed(2)} $</span></div>
-    <div class="recap-tax-line"><span>TPS (5%)</span><span>${prix.tps.toFixed(2)} $</span></div>
-    <div class="recap-tax-line"><span>TVQ (9.975%)</span><span>${prix.tvq.toFixed(2)} $</span></div>`;
-  document.getElementById('recap-total-val').textContent = `${prix.total.toFixed(2)} $`;
-  document.getElementById('recap-modal').classList.add('active');
+function ouvrirRecap(){
+ if(!selections.size)return;
+ if(galeriePayee()){telechargerSelection();return;}
+ if(projet.interac_attente){showNotif('Votre virement est en attente de vérification.');return;}
+ const prix=calculerPrix(),sel=medias.filter(m=>selections.has(m.id));
+ document.getElementById('recap-list').replaceChildren(...sel.map(m=>{const el=document.createElement('div');el.className='recap-item';el.textContent=(m.type==='VIDEO'?'🎬 ':'📸 ')+m.nom_fichier;return el;}));
+ document.getElementById('recap-taxes').innerHTML=[['Sous-total',prix.base],['TPS (5 %)',prix.tps],['TVQ (9,975 %)',prix.tvq],['Total TTC',prix.total],['Acompte reçu',-prix.acompte]].map(([l,n])=>'<div class="recap-tax-line"><span>'+l+'</span><span>'+n.toFixed(2)+' $</span></div>').join('');
+ document.getElementById('recap-total-val').textContent=prix.solde.toFixed(2)+' $';
+ const cfg=projet.paiements;
+ document.getElementById('choix-stripe').style.display=cfg.stripe?'block':'none';
+ document.getElementById('choix-interac').style.display=cfg.interac?'block':'none';
+ document.querySelectorAll('input[name="gal-mode"]').forEach(x=>x.checked=(cfg.stripe?x.value==='stripe':cfg.interac&&x.value==='interac'));
+ actualiserModePaiement();
+ document.getElementById('recap-modal').classList.add('active');
 }
-
-function fermerRecap() { document.getElementById('recap-modal').classList.remove('active'); }
-
-async function procederPaiement() {
-  const btn = document.getElementById('btn-payer-stripe');
-  btn.disabled = true;
-  btn.innerHTML = '<div style="width:18px;height:18px;border:2px solid rgba(255,255,255,0.3);border-top-color:white;border-radius:50%;animation:spin 0.6s linear infinite;display:inline-block;"></div>&nbsp;Génération du paiement...';
-  try {
-    const res = await fetch(`${API}/api/portail/galerie/${token}/checkout`, {
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ media_ids: Array.from(selections) })
-    });
-    const data = await res.json();
-    if (data.payment_url) { window.location.href = data.payment_url; }
-    else { alert('Erreur : ' + (data.error || 'Impossible de créer le paiement')); btn.disabled=false; btn.innerHTML='💳 Confirmer et payer en ligne'; }
-  } catch(e) {
-    alert('Erreur de connexion.'); btn.disabled=false; btn.innerHTML='💳 Confirmer et payer en ligne';
-  }
+function fermerRecap(){document.getElementById('recap-modal').classList.remove('active');}
+function actualiserModePaiement(){
+ const cfg=projet.paiements,prix=calculerPrix(),mode=document.querySelector('input[name="gal-mode"]:checked')?.value,btn=document.getElementById('btn-payer-stripe'),interac=mode==='interac';
+ document.getElementById('interac-instructions').style.display=interac?'block':'none';
+ document.getElementById('interac-tel').textContent=cfg.telephone?'📱 Téléphone : '+cfg.telephone:'';
+ document.getElementById('interac-email').textContent=cfg.courriel?'✉ Courriel : '+cfg.courriel:'';
+ document.getElementById('interac-auto').textContent=cfg.depot_auto?'Dépôt automatique activé':'';
+ document.getElementById('interac-montant').textContent=prix.solde.toFixed(2)+' $ CAD';
+ const msg=document.getElementById('gal-paiement-message');
+ let erreur=prix.solde===0?'Aucun solde à payer. Contactez CapturAir pour confirmer la livraison.':!mode?'Les paiements en ligne sont désactivés. Contactez CapturAir.':interac&&projet.tarif.variable&&selections.size!==medias.length?'Pour un virement sur une galerie à prix variable, sélectionnez tous les médias ou contactez CapturAir.':mode==='stripe'&&prix.solde<.50?'Solde inférieur au minimum Stripe. Choisissez Interac ou contactez CapturAir.':'';
+ msg.textContent=erreur||(!interac?'Paiement sécurisé par Stripe.':'');
+ btn.disabled=!!erreur;btn.style.display=erreur?'none':'block';btn.textContent=interac?'✓ J’ai effectué mon virement':'💳 Payer '+prix.solde.toFixed(2)+' $ par carte';
 }
-
+async function procederPaiement(){
+ const btn=document.getElementById('btn-payer-stripe'),mode=document.querySelector('input[name="gal-mode"]:checked')?.value,prix=calculerPrix();
+ if(btn.disabled||!mode||prix.solde<=0)return;
+ if(mode==='interac'&&!confirm('Confirmez-vous avoir effectué le virement de '+prix.solde.toFixed(2)+' $ à CapturAir ?'))return;
+ btn.disabled=true;btn.textContent='⏳ Traitement...';clearTimeout(saveTO);
+ try{
+  const res=await fetch(API+'/api/portail/galerie/'+token+'/'+(mode==='interac'?'interac':'checkout'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({media_ids:Array.from(selections),commentaires,montant_cents:Math.round(prix.solde*100)})});
+  const data=await res.json();
+  if(!res.ok)throw Error(data.error||'Paiement indisponible');
+  if(mode==='interac'&&data.success){projet.interac_attente=true;fermerRecap();initBoutonPaiement();updateCounter();showNotif('✅ Virement déclaré. CapturAir vérifiera votre paiement.');}
+  else if(data.payment_url){window.location.href=data.payment_url;return;}
+  else throw Error(data.error||'Paiement indisponible');
+ }catch(e){alert(e.message);}
+ actualiserModePaiement();
+}
 // ── LIGHTBOX ──────────────────────────────────────────────────────────
 function openLightbox(i) { lightboxIndex=i; updateLightbox(); document.getElementById('lightbox').classList.add('open'); document.body.style.overflow='hidden'; }
 function closeLightbox() { document.getElementById('lightbox').classList.remove('open'); document.body.style.overflow=''; }
