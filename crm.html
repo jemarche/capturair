@@ -1017,11 +1017,22 @@
               <select id="or-template" class="form-input" style="margin-bottom:10px;" onchange="orApercu()"><option value="">✍️ Réponse libre (gabarit CapturAir + signature)</option></select>
               <label style="font-size:12px;font-weight:600;">Objet</label>
               <input id="or-sujet" class="form-input" style="margin-bottom:10px;" oninput="orApercuDiffere()">
+              <label for="or-salutation" style="font-size:12px;font-weight:600;">Salutation (modifiable)</label>
+              <input id="or-salutation" class="form-input" maxlength="200" style="margin-bottom:5px;" placeholder="Bonjour," oninput="orApercuDiffere()">
+              <div id="or-salutation-aide" style="color:var(--gray);font-size:11px;margin-bottom:10px;"></div>
               <div id="or-corps-zone">
                 <label style="font-size:12px;font-weight:600;">Votre message</label>
                 <textarea id="or-corps" class="form-input" rows="10" style="resize:vertical;font-size:13px;" oninput="orApercuDiffere()" placeholder="Écrivez votre réponse..."></textarea>
               </div>
-              <label style="font-size:12px;margin-top:8px;display:block;"><input type="checkbox" id="or-citer" checked onchange="orApercu()"> Citer le message original en dessous</label>
+              <div style="margin-top:12px;">
+                <label for="or-citation-mode" style="font-size:12px;font-weight:600;">Citation du message original</label>
+                <select id="or-citation-mode" class="form-input" style="margin-top:5px;" onchange="orApercu()">
+                  <option value="nettoyee" id="or-citation-clean">🛡️ Citation nettoyée</option>
+                  <option value="integrale">📄 Citation intégrale</option>
+                  <option value="aucune">🚫 Sans citation</option>
+                </select>
+                <div id="or-citation-info" style="font-size:12px;color:var(--gray);margin-top:6px;" role="status"></div>
+              </div>
             </div>
             <div>
               <label style="font-size:12px;font-weight:600;">Aperçu en temps réel</label>
@@ -2319,6 +2330,57 @@ function orLireDest(){
   if(new Set(all.map(a=>a.toLowerCase())).size!==all.length)throw new Error('Une adresse apparaît dans plusieurs champs À, Cc ou Cci.');
   return {to,cc,bcc};
 }
+// Citation manuelle Outlook : code identique dans le CRM et le Worker.
+function oCitationEchapper(value) {
+  return String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function oCitationWeb3Forms(source) {
+  return String(source?.de_email||'').trim().toLowerCase()==='notify@web3forms.com';
+}
+function oCitationChamps(source) {
+  if (!oCitationWeb3Forms(source)) return null;
+  const texte=String(source?.corps_texte||'');
+  const raw=texte.trim();
+  // Le Worker limite corps_texte à 4000 caractères. Ne pas citer une demande potentiellement tronquée.
+  if (!raw || texte.length>=4000 || /(?:visitor\s*ip|report\s*spam|manage\s*notifications|powered\s*by\s*web3forms|this e-mail was sent from|notify@web3forms\.com)/i.test(raw) || /\b(?:\d{1,3}\.){3}\d{1,3}\b/.test(raw)) return null;
+  // Ordre du formulaire CapturAir. Téléphone/date peuvent être omis par le service.
+  const match=raw.match(/^prenom\s*:\s*([\s\S]*?)\s+nom\s*:\s*([\s\S]*?)\s+email\s*:\s*([\s\S]*?)(?:\s+telephone\s*:\s*([\s\S]*?))?\s+ville\s*:\s*([\s\S]*?)\s+type_projet\s*:\s*([\s\S]*?)(?:\s+date_souhaitee\s*:\s*([\s\S]*?))?\s+budget\s*:\s*([\s\S]*?)\s+message\s*:\s*([\s\S]*)$/i);
+  if (!match) return null;
+  const [prenom,nom,email,telephone,ville,service,date,budget,message]=match.slice(1).map(v=>String(v||'').trim());
+  if (!ville||!service||!budget||!message || !/^[^\s@<>,;():"\\]+@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/.test(email) || email.length>254) return null;
+  // Une étiquette supplémentaire dans les champs courts signale un format ambigu.
+  if ([prenom,nom,telephone,ville,service,date,budget].some(v=>v.length>160 || /\b(?:prenom|nom|email|telephone|ville|type_projet|date_souhaitee|budget|message)\s*:/i.test(v))) return null;
+  return {prenom,nom,email,ville,service,date,budget,message};
+}
+function oCitationSalutation(champs) {
+  if (!champs) return '';
+  const {prenom,nom}=champs;
+  const complet=[prenom,nom].filter(Boolean).join(' ');
+  if (!prenom||!nom||complet.length>85 || !/^[\p{L}\p{M} .’'-]+$/u.test(complet) || /\b(?:inc|lt[ée]e?|ltd|llc|corp|compagnie|entreprise|groupe|soci[ée]t[ée]|immobilier|services?|construction|team|[ée]quipe)\b/i.test(complet) || /\b[A-Z]{2,}\b/.test(complet)) return 'Bonjour,';
+  return 'Bonjour '+complet+',';
+}
+function oCitationHtmlNettoye(champs) {
+  if (!champs) return '';
+  const e=oCitationEchapper;
+  const rows=[['Client',[champs.prenom,champs.nom].filter(Boolean).join(' ')],['Ville',champs.ville],['Type de projet',champs.service],['Date souhaitée',champs.date],['Budget',champs.budget]].filter(([,v])=>v);
+  return '<div style="margin-top:24px;padding:16px;border:1px solid #DEE4EF;border-radius:10px;background:#F4F7FA;color:#0B1F3A;font-family:Arial,sans-serif;font-size:13px;"><div style="font-weight:700;font-size:14px;margin-bottom:10px;">📋 Rappel de votre demande de soumission</div><table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;">'+rows.map(([label,val])=>'<tr><td style="padding:7px 8px;border-bottom:1px solid #DEE4EF;color:#6B7C93;vertical-align:top;">'+e(label)+'</td><td style="padding:7px 8px;border-bottom:1px solid #DEE4EF;vertical-align:top;overflow-wrap:anywhere;">'+e(val)+'</td></tr>').join('')+'</table><p style="margin:14px 0 6px;font-weight:700;">Description du projet</p><div style="white-space:pre-wrap;overflow-wrap:anywhere;">'+e(champs.message)+'</div></div>';
+}
+function oCitationHtmlOriginal(source) {
+  if (!source?.corps_html) return '';
+  return `<div style="margin-top:24px;padding:12px 16px;border-left:3px solid #DEE4EF;color:#6B7C93;font-size:12px;font-family:Arial,sans-serif;"><p style="margin:0 0 8px;">Le ${new Date(source.created_at).toLocaleDateString('fr-CA',{timeZone:'America/Toronto'})}, ${oCitationEchapper(source.de_email)} a écrit :</p>${source.corps_html}</div>`;
+}
+function oCitationInserer(html,citation) {
+  if (!citation) return html;
+  return /<\/body\s*>/i.test(html)?html.replace(/<\/body\s*>/i,()=>citation+'</body>'):html+citation;
+}
+function oCitationCorps(salutation,corps) {
+  const s=String(salutation??'').trim();
+  return (s?oCitationEchapper(s)+'\n\n':'')+oCitationEchapper(corps);
+}
+function oCitationModele(html,salutation,email) {
+  return String(html||'').replace(/{{SALUTATION}}|{{PRENOM}}|{{NOM}}|{{EMAIL}}/g,k=>k==='{{SALUTATION}}'?oCitationEchapper(salutation):k==='{{EMAIL}}'?oCitationEchapper(email):'');
+}
+
 function orOuvrir(){
   const c=oConvData?.conversation;if(!c)return;
   orConversationId=c.id;
@@ -2327,16 +2389,19 @@ function orOuvrir(){
   orSource=(idx>=0?msgs.slice(0,idx+1):[...msgs]).reverse().find(m=>m.direction==='entrant')||null;
   const source=orSource;
   document.querySelectorAll('#or-to-rows .or-to-line').forEach(el=>el.remove());
-  const addr=source?.reply_to_entrant||source?.de_email||c.contact_email||'';
+  const champs=oCitationChamps(source);
+  const addr=source?.reply_to_entrant||champs?.email||source?.de_email||c.contact_email||'';
   document.getElementById('or-dest').value=addr;
   document.getElementById('or-cc').value='';document.getElementById('or-bcc').value='';
-  document.getElementById('or-dest-info').textContent=source?.reply_to_entrant?'Adresse Reply-To du message original — vérifiez avant envoi.':addr.toLowerCase()==='notify@web3forms.com'?'⚠️ Adresse de notification Web3Forms : remplacez-la par le courriel du client.':'Destinataire modifiable.';
+  document.getElementById('or-dest-info').textContent=source?.reply_to_entrant?'Adresse Reply-To du message original — vérifiez avant envoi.':champs?.email?'Adresse extraite du formulaire — vérifiez avant envoi.':addr.toLowerCase()==='notify@web3forms.com'?'⚠️ Adresse de notification Web3Forms : remplacez-la par le courriel du client.':'Destinataire modifiable.';
   const sujet=source?.sujet||c.sujet_initial||'';
   document.getElementById('or-sujet').value=/^re:/i.test(sujet)?sujet:'Re: '+sujet;
   document.getElementById('or-source-info').textContent=source?'Message original sélectionné : '+(source.sujet||'(sans objet)')+' · '+new Date(source.created_at).toLocaleString('fr-CA'):'Aucun message entrant associé.';
 
   document.getElementById('or-corps').value='';
-  document.getElementById('or-citer').checked=Boolean(orSource)&&String(orSource?.de_email||'').toLowerCase()!=='notify@web3forms.com';
+  document.getElementById('or-salutation').value=oCitationWeb3Forms(source)?(oCitationSalutation(champs)||'Bonjour,'):'';
+  document.getElementById('or-citation-clean').disabled=!champs;
+  document.getElementById('or-citation-mode').value=champs?'nettoyee':oCitationWeb3Forms(source)||!source?'aucune':'integrale';
   const sel=document.getElementById('or-template');
   sel.innerHTML='<option value="">✍️ Réponse libre (gabarit CapturAir + signature)</option>'+(oTemplates||[]).map(t=>`<option value="${t.id}">${t.nom||t.titre||'Modèle'}</option>`).join('');
   sel.value='';
@@ -2351,14 +2416,27 @@ function oGabaritJS(corps){
 function orApercuDiffere(){clearTimeout(orTimer);orTimer=setTimeout(orApercu,400);}
 function orApercu(){
   const tid=document.getElementById('or-template').value;
+  const template=(oTemplates||[]).find(x=>x.id===tid);
   document.getElementById('or-corps-zone').style.display=tid?'none':'block';
+  const input=document.getElementById('or-salutation');
+  const modeleSansSalutation=Boolean(tid)&&!String(template?.contenu_html||'').includes('{{SALUTATION}}');
+  input.disabled=modeleSansSalutation;
+  document.getElementById('or-salutation-aide').textContent=modeleSansSalutation?'Ce modèle contient sa propre formule. Choisissez la réponse libre pour la modifier.':tid?'Utilisée dans le modèle à la place de {{SALUTATION}}.':"Laissez vide si vous préférez écrire la formule directement dans votre message.";
+  const salutation=input.value;
   let html='';
-  if(tid){const t=(oTemplates||[]).find(x=>x.id===tid);html=(t?.contenu_html||'').replace(/{{SALUTATION}}/g,'Bonjour,').replace(/{{PRENOM}}/g,'').replace(/{{NOM}}/g,'').replace(/{{EMAIL}}/g,()=>document.getElementById('or-dest').value.trim());}
-  else html=oGabaritJS(document.getElementById('or-corps').value||'(votre message ici)');
-  if(document.getElementById('or-citer').checked){
-    const dernier=orSource;
-    if(dernier?.corps_html){const cit=`<div style="margin-top:24px;padding:12px 16px;border-left:3px solid #DEE4EF;color:#6B7C93;font-size:12px;font-family:Arial,sans-serif;"><p style="margin:0 0 8px;">Le ${new Date(dernier.created_at).toLocaleDateString('fr-CA')}, ${dernier.de_email} a écrit :</p>${dernier.corps_html}</div>`;
-      html=html.includes('</body>')?html.replace('</body>',cit+'</body>'):html+cit;}
+  if(tid)html=oCitationModele(template?.contenu_html||'',salutation||(!oCitationWeb3Forms(orSource)?'Bonjour,':''),document.getElementById('or-dest').value.trim());
+  else html=oGabaritJS(oCitationCorps(salutation,document.getElementById('or-corps').value||'(votre message ici)'));
+  const mode=document.getElementById('or-citation-mode').value;
+  const champs=oCitationChamps(orSource);
+  const info=document.getElementById('or-citation-info');
+  if(mode==='nettoyee'&&champs){
+    html=oCitationInserer(html,oCitationHtmlNettoye(champs));
+    info.textContent='Seuls les champs utiles sont cités. Courriel, téléphone et informations techniques ne sont pas repris.';
+  }else if(mode==='integrale'){
+    html=oCitationInserer(html,oCitationHtmlOriginal(orSource));
+    info.textContent=oCitationWeb3Forms(orSource)?'⚠️ Le courriel brut peut contenir des informations techniques ou personnelles.':'Le message original sera cité sans nettoyage.';
+  }else{
+    info.textContent=oCitationWeb3Forms(orSource)&&!champs?'Format non reconnu ou contenu potentiellement tronqué : citation nettoyée indisponible. Aucune citation ajoutée.':'Aucune citation du message original.';
   }
   document.getElementById('or-apercu').srcdoc=html;
 }
@@ -2368,13 +2446,18 @@ async function orEnvoyer(){
   const sujet=document.getElementById('or-sujet').value.trim();
   if(!sujet){showNotif('⚠️ Objet requis','warning');return;}
   if(!tid&&!corps){showNotif('⚠️ Écrivez un message ou choisissez un modèle','warning');return;}
-  if(!oConvData?.reply_recipients_v2){showNotif('⚠️ Worker non mis à jour : envoi bloqué pour protéger les destinataires.','warning');return;}
+  if(!oConvData?.reply_citation_v3||!oConvData?.reply_recipients_v2){showNotif('⚠️ Worker non mis à jour : envoi bloqué pour protéger la citation et les destinataires.','warning');return;}
   if(orConversationId!==oConvId){showNotif('⚠️ La conversation a changé. Rouvrez la réponse.','warning');return;}
   let dest;try{dest=orLireDest();}catch(e){showNotif('⚠️ '+e.message,'warning');return;}
   const service=dest.to.some(a=>a.toLowerCase()==='notify@web3forms.com');
   if(service&&!confirm('Cette adresse est celle du service Web3Forms, pas nécessairement celle du client. Envoyer quand même ?'))return;
+  const citation_mode=document.getElementById('or-citation-mode').value;
+  if(citation_mode==='nettoyee'&&!oCitationChamps(orSource)){showNotif('⚠️ Citation non disponible. Choisissez Sans citation.','warning');return;}
+  if(citation_mode==='integrale'&&oCitationWeb3Forms(orSource)&&!confirm('La citation intégrale peut inclure des informations techniques et personnelles. Envoyer le courriel brut ?'))return;
+  const salutationInput=document.getElementById('or-salutation');
+  const salutation=tid&&!salutationInput.value&&!oCitationWeb3Forms(orSource)?'Bonjour,':salutationInput.value.trim();
   const btn=document.getElementById('or-btn');if(btn.disabled)return;btn.disabled=true;btn.innerHTML='<span class="spinner"></span> Envoi...';
-  const d=await apiPost(`/api/crm/inbox/conversation/${orConversationId}/repondre`,{...dest,source_message_id:orSource?.id||null,confirm_service:service,template_id:tid||null,corps,sujet,citer:document.getElementById('or-citer').checked});
+  const d=await apiPost(`/api/crm/inbox/conversation/${orConversationId}/repondre`,{...dest,source_message_id:orSource?.id||null,confirm_service:service,template_id:tid||null,corps,sujet,citation_mode,salutation,citer:citation_mode!=='aucune'});
   btn.disabled=false;btn.innerHTML='📧 Envoyer la réponse';
   if(d.success){const avertissement=d.historique===false||d.duplicata===false;showNotif(avertissement?'⚠️ Réponse envoyée, mais '+(d.historique===false?'historique non enregistré. ':'')+(d.duplicata===false?'duplicata non confirmé. ':'')+'Ne pas renvoyer.':'✅ Réponse envoyée (copie duplicata acceptée)',''+(avertissement?'warning':'success'));closeModal('modal-o-repondre');await oOuvrir(oConvId);oCharger();}
   else showNotif('❌ '+(d.error||'Envoi impossible'),'error');
