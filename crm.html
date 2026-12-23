@@ -187,6 +187,9 @@
     .modal-box{background:white;border-radius:20px;padding:32px;width:560px;max-width:94vw;max-height:90vh;overflow-y:auto}
     .modal-title{font-family:'Syne',sans-serif;font-size:20px;font-weight:700;color:var(--navy);margin-bottom:18px}
     .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;padding-top:16px;border-top:1px solid var(--border)}
+    #modal-o-repondre .form-input{width:100%;min-width:0}
+    #or-to-rows .or-to-line{display:flex;align-items:center;gap:6px;margin-top:6px}
+    @media(max-width:720px){#modal-o-repondre .modal-box{padding:16px}#modal-o-repondre .or-editor-grid{grid-template-columns:1fr!important}}
     /* NOTIF */
     .notif{position:fixed;top:80px;right:24px;z-index:1000;background:var(--navy);color:white;padding:14px 20px;border-radius:10px;font-size:13px;display:flex;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,0.2);animation:slideIn 0.3s ease;max-width:360px}
     .notif.success{background:var(--green)}
@@ -992,10 +995,23 @@
       </div>
 
       <!-- MODAL RÉPONDRE -->
-      <div class="modal" id="modal-o-repondre">
-        <div class="modal-content" style="max-width:1000px;">
-          <div class="modal-header"><h3>↩️ Répondre à <span id="or-dest" style="color:var(--blue);"></span></h3><button class="modal-close" onclick="closeModal('modal-o-repondre')">×</button></div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+      <div class="modal-overlay" id="modal-o-repondre">
+        <div class="modal-box" style="width:1000px;max-width:94vw;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+            <h3 style="font-size:17px;color:var(--navy);">↩️ Répondre au courriel</h3>
+            <button type="button" class="btn-secondary" aria-label="Fermer" onclick="closeModal('modal-o-repondre')">×</button>
+          </div>
+          <div style="display:grid;grid-template-columns:50px minmax(0,1fr);align-items:start;gap:8px 12px;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid var(--border);font-size:13px;">
+            <span style="padding-top:8px;font-weight:600;">De</span><div style="padding-top:8px;color:var(--navy);">info@capturair.com</div>
+            <label for="or-dest" style="padding-top:8px;font-weight:600;">À *</label>
+            <div><div id="or-to-rows"><input type="email" id="or-dest" class="form-input or-to" autocomplete="off" placeholder="client@exemple.com" aria-label="Destinataire principal" oninput="orApercuDiffere()"></div>
+              <button type="button" class="btn-secondary" onclick="orAjouterDest()" style="margin-top:6px;font-size:12px;">＋ Ajouter un destinataire principal</button>
+              <div id="or-dest-info" style="font-size:12px;color:var(--gray);margin-top:6px;overflow-wrap:anywhere;"></div></div>
+            <label for="or-cc" style="padding-top:8px;font-weight:600;">Cc</label><input id="or-cc" class="form-input" placeholder="Copie visible — séparer par ; ou ," autocomplete="off">
+            <label for="or-bcc" style="padding-top:8px;font-weight:600;">Cci</label><input id="or-bcc" class="form-input" placeholder="Copie cachée — séparer par ; ou ," autocomplete="off">
+          </div>
+          <div id="or-source-info" style="font-size:12px;color:var(--gray);margin-bottom:12px;overflow-wrap:anywhere;"></div>
+          <div class="or-editor-grid" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;">
             <div>
               <label style="font-size:12px;font-weight:600;">Modèle</label>
               <select id="or-template" class="form-input" style="margin-bottom:10px;" onchange="orApercu()"><option value="">✍️ Réponse libre (gabarit CapturAir + signature)</option></select>
@@ -1020,8 +1036,8 @@
       </div>
 
       <!-- MODAL TRANSFÉRER -->
-      <div class="modal" id="modal-o-transfert">
-        <div class="modal-content" style="max-width:560px;">
+      <div class="modal-overlay" id="modal-o-transfert">
+        <div class="modal-box" style="width:560px;max-width:94vw;">
           <div class="modal-header"><h3>↗️ Transférer</h3><button class="modal-close" onclick="closeModal('modal-o-transfert')">×</button></div>
           <label style="font-size:12px;font-weight:600;">Destinataire</label>
           <input id="ot-dest" class="form-input" style="margin-bottom:10px;" placeholder="adresse@exemple.com">
@@ -2255,6 +2271,7 @@ function oRenderLecture(d){
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
       ${msgs.map(m=>`<button class="btn-secondary" id="o-fil-${m.id}" style="font-size:11px;padding:4px 10px;" onclick="oVoirMsg('${m.id}')">${m.direction==='entrant'?'📨 Lui':'📤 Vous'} · ${new Date(m.created_at).toLocaleDateString('fr-CA',{day:'numeric',month:'short'})}</button>`).join('')}
     </div>
+    <div id="o-message-adresses" style="font-size:12px;color:var(--gray);margin:8px 0 12px;white-space:pre-wrap;overflow-wrap:anywhere;"></div>
     <iframe id="o-iframe" sandbox="allow-same-origin" style="width:100%;height:460px;border:1px solid var(--border);border-radius:10px;background:#F4F7FA;"></iframe>`;
   if(dernierId)oVoirMsg(dernierId);
 }
@@ -2262,6 +2279,14 @@ function oVoirMsg(mid){
   const m=(oConvData?.messages||[]).find(x=>x.id===mid);if(!m)return;
   document.querySelectorAll('[id^="o-fil-"]').forEach(b=>b.style.background='');
   const b=document.getElementById('o-fil-'+mid);if(b)b.style.background='rgba(26,143,209,0.15)';
+  oMessageAffiche=mid;
+  const lignes=['De : '+(m.de_email||''),'À : '+(m.a_email||''),'Objet : '+(m.sujet||'(sans objet)')];
+  if(m.reply_to_entrant)lignes.push('Répondre à : '+m.reply_to_entrant);
+  function liste(val){try{const a=JSON.parse(val||'[]');return Array.isArray(a)?a.join(', '):'';}catch{return '';}}
+  const cc=liste(m.cc_json),cci=liste(m.cci_json);
+  if(cc)lignes.push('Cc : '+cc);
+  if(cci&&m.direction==='sortant')lignes.push('Cci : '+cci);
+  document.getElementById('o-message-adresses').textContent=lignes.join('\n');
   document.getElementById('o-iframe').srcdoc=m.corps_html||'<p>(vide)</p>';
 }
 async function oMaj(champs,rester){
@@ -2278,13 +2303,40 @@ async function oSpamToggle(){
 }
 
 // ── Répondre ──
-let orTimer=null;
+let orTimer=null,oMessageAffiche=null,orSource=null,orConversationId=null;
+function orAjouterDest(){
+  const row=document.createElement('div');row.className='or-to-line';
+  const input=document.createElement('input');input.type='email';input.className='form-input or-to';input.placeholder='autre@exemple.com';input.autocomplete='off';input.setAttribute('aria-label','Destinataire supplémentaire');
+  const btn=document.createElement('button');btn.type='button';btn.className='btn-secondary';btn.textContent='×';btn.setAttribute('aria-label','Retirer ce destinataire');btn.onclick=()=>{row.remove();orApercuDiffere();};
+  input.addEventListener('input',orApercuDiffere);row.append(input,btn);document.getElementById('or-to-rows').append(row);input.focus();
+}
+function orLireDest(){
+  function parse(values){const out=[],seen=new Set();for(const val of values){for(const s of val.split(/[;,\r\n]+/)){const a=s.trim();if(!a)continue;if(!/^[^\s@<>,;():"\\]+@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/.test(a)||a.length>254)throw new Error('Adresse invalide : '+a);const k=a.toLowerCase();if(!seen.has(k)){out.push(a);seen.add(k);}}}return out;}
+  const to=parse([...document.querySelectorAll('#or-to-rows .or-to')].map(e=>e.value));
+  const cc=parse([document.getElementById('or-cc').value]),bcc=parse([document.getElementById('or-bcc').value]);
+  if(!to.length)throw new Error('Ajoutez au moins un destinataire principal.');
+  const all=[...to,...cc,...bcc];if(all.length>50)throw new Error('Maximum 50 destinataires au total.');
+  if(new Set(all.map(a=>a.toLowerCase())).size!==all.length)throw new Error('Une adresse apparaît dans plusieurs champs À, Cc ou Cci.');
+  return {to,cc,bcc};
+}
 function orOuvrir(){
   const c=oConvData?.conversation;if(!c)return;
-  document.getElementById('or-dest').textContent=c.contact_email;
-  document.getElementById('or-sujet').value='Re: '+(c.sujet_initial||'');
+  orConversationId=c.id;
+  const msgs=oConvData?.messages||[];
+  const idx=msgs.findIndex(m=>m.id===oMessageAffiche);
+  orSource=(idx>=0?msgs.slice(0,idx+1):[...msgs]).reverse().find(m=>m.direction==='entrant')||null;
+  const source=orSource;
+  document.querySelectorAll('#or-to-rows .or-to-line').forEach(el=>el.remove());
+  const addr=source?.reply_to_entrant||source?.de_email||c.contact_email||'';
+  document.getElementById('or-dest').value=addr;
+  document.getElementById('or-cc').value='';document.getElementById('or-bcc').value='';
+  document.getElementById('or-dest-info').textContent=source?.reply_to_entrant?'Adresse Reply-To du message original — vérifiez avant envoi.':addr.toLowerCase()==='notify@web3forms.com'?'⚠️ Adresse de notification Web3Forms : remplacez-la par le courriel du client.':'Destinataire modifiable.';
+  const sujet=source?.sujet||c.sujet_initial||'';
+  document.getElementById('or-sujet').value=/^re:/i.test(sujet)?sujet:'Re: '+sujet;
+  document.getElementById('or-source-info').textContent=source?'Message original sélectionné : '+(source.sujet||'(sans objet)')+' · '+new Date(source.created_at).toLocaleString('fr-CA'):'Aucun message entrant associé.';
+
   document.getElementById('or-corps').value='';
-  document.getElementById('or-citer').checked=true;
+  document.getElementById('or-citer').checked=Boolean(orSource)&&String(orSource?.de_email||'').toLowerCase()!=='notify@web3forms.com';
   const sel=document.getElementById('or-template');
   sel.innerHTML='<option value="">✍️ Réponse libre (gabarit CapturAir + signature)</option>'+(oTemplates||[]).map(t=>`<option value="${t.id}">${t.nom||t.titre||'Modèle'}</option>`).join('');
   sel.value='';
@@ -2301,10 +2353,10 @@ function orApercu(){
   const tid=document.getElementById('or-template').value;
   document.getElementById('or-corps-zone').style.display=tid?'none':'block';
   let html='';
-  if(tid){const t=(oTemplates||[]).find(x=>x.id===tid);html=(t?.contenu_html||'').replace(/{{SALUTATION}}/g,'Bonjour,').replace(/{{PRENOM}}/g,'').replace(/{{NOM}}/g,'');}
+  if(tid){const t=(oTemplates||[]).find(x=>x.id===tid);html=(t?.contenu_html||'').replace(/{{SALUTATION}}/g,'Bonjour,').replace(/{{PRENOM}}/g,'').replace(/{{NOM}}/g,'').replace(/{{EMAIL}}/g,()=>document.getElementById('or-dest').value.trim());}
   else html=oGabaritJS(document.getElementById('or-corps').value||'(votre message ici)');
   if(document.getElementById('or-citer').checked){
-    const dernier=[...(oConvData?.messages||[])].reverse().find(m=>m.direction==='entrant');
+    const dernier=orSource;
     if(dernier?.corps_html){const cit=`<div style="margin-top:24px;padding:12px 16px;border-left:3px solid #DEE4EF;color:#6B7C93;font-size:12px;font-family:Arial,sans-serif;"><p style="margin:0 0 8px;">Le ${new Date(dernier.created_at).toLocaleDateString('fr-CA')}, ${dernier.de_email} a écrit :</p>${dernier.corps_html}</div>`;
       html=html.includes('</body>')?html.replace('</body>',cit+'</body>'):html+cit;}
   }
@@ -2316,10 +2368,15 @@ async function orEnvoyer(){
   const sujet=document.getElementById('or-sujet').value.trim();
   if(!sujet){showNotif('⚠️ Objet requis','warning');return;}
   if(!tid&&!corps){showNotif('⚠️ Écrivez un message ou choisissez un modèle','warning');return;}
-  const btn=document.getElementById('or-btn');btn.disabled=true;btn.innerHTML='<span class="spinner"></span> Envoi...';
-  const d=await apiPost(`/api/crm/inbox/conversation/${oConvId}/repondre`,{template_id:tid||null,corps,sujet,citer:document.getElementById('or-citer').checked});
+  if(!oConvData?.reply_recipients_v2){showNotif('⚠️ Worker non mis à jour : envoi bloqué pour protéger les destinataires.','warning');return;}
+  if(orConversationId!==oConvId){showNotif('⚠️ La conversation a changé. Rouvrez la réponse.','warning');return;}
+  let dest;try{dest=orLireDest();}catch(e){showNotif('⚠️ '+e.message,'warning');return;}
+  const service=dest.to.some(a=>a.toLowerCase()==='notify@web3forms.com');
+  if(service&&!confirm('Cette adresse est celle du service Web3Forms, pas nécessairement celle du client. Envoyer quand même ?'))return;
+  const btn=document.getElementById('or-btn');if(btn.disabled)return;btn.disabled=true;btn.innerHTML='<span class="spinner"></span> Envoi...';
+  const d=await apiPost(`/api/crm/inbox/conversation/${orConversationId}/repondre`,{...dest,source_message_id:orSource?.id||null,confirm_service:service,template_id:tid||null,corps,sujet,citer:document.getElementById('or-citer').checked});
   btn.disabled=false;btn.innerHTML='📧 Envoyer la réponse';
-  if(d.success){showNotif('✅ Réponse envoyée (copie duplicata archivée)','success');closeModal('modal-o-repondre');await oOuvrir(oConvId);oCharger();}
+  if(d.success){const avertissement=d.historique===false||d.duplicata===false;showNotif(avertissement?'⚠️ Réponse envoyée, mais '+(d.historique===false?'historique non enregistré. ':'')+(d.duplicata===false?'duplicata non confirmé. ':'')+'Ne pas renvoyer.':'✅ Réponse envoyée (copie duplicata acceptée)',''+(avertissement?'warning':'success'));closeModal('modal-o-repondre');await oOuvrir(oConvId);oCharger();}
   else showNotif('❌ '+(d.error||'Envoi impossible'),'error');
 }
 
