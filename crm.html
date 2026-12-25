@@ -880,6 +880,9 @@
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
           <button class="btn-primary" onclick="openModalImportCourtiers()">📥 Importer Excel</button>
+          <button class="btn-secondary" onclick="telechargerCourtiers(this)">📤 Télécharger Excel</button>
+          <button class="btn-secondary" id="btn-menage" onclick="document.getElementById('menage-fichier').click()">🧹 Appliquer le ménage</button>
+          <input type="file" id="menage-fichier" accept=".xlsx" style="display:none;" onchange="appliquerMenage(this)">
           <button class="btn-secondary" onclick="openModalNouveauCourtier()">+ Ajouter</button>
           <button class="btn-secondary" onclick="toutSelectionnerCourtiers()">☑️ Tout sélectionner</button>
           <button class="btn-secondary" onclick="toutDeselectionnerCourtiers()">□ Désélectionner</button>
@@ -3435,6 +3438,66 @@ function renderCourtiers(data){
     return `<tr style="${doublon}"><td><input type="checkbox" ${sel?'checked':''} onchange="toggleCourtier('${c.id}',this)"></td><td><strong>${caEsc(c.prenom||'')} ${caEsc(c.nom||'')}</strong>${c.doublon?'<br><span style="font-size:10px;color:var(--red);">⚠️ Doublon</span>':''}</td><td style="font-size:12px;">${caEsc(c.email)}</td><td style="font-size:12px;">${caEsc(c.agence||'—')}${c.banniere&&c.banniere!==c.agence?`<br><span style="color:var(--blue);font-size:10px;">${caEsc(c.banniere)}</span>`:''}</td><td style="font-size:12px;">${caEsc(c.ville||'—')}</td><td style="font-size:11px;">${caEsc(c.type_contact||'—')}</td><td><span style="color:${statutColor[c.statut]||'var(--gray)'};font-size:12px;font-weight:600;">${caEsc(c.statut||'Actif')}</span></td><td style="text-align:center;font-size:13px;">${c.nb_envois||0}</td><td style="font-size:11px;">${cfDernierEnvoi(c)}</td><td><button class="btn-secondary" style="padding:4px 8px;font-size:11px;" onclick="ouvrirEditionCourtier('${c.id}')">✏️</button> <button class="btn-danger" style="padding:4px 8px;font-size:11px;" onclick="supprimerCourtier('${c.id}')">🗑️</button></td></tr>`;
   }).join('');
   majCompteCourtiers();
+}
+// ── TÉLÉCHARGER LE CARNET / APPLIQUER LE MÉNAGE ──
+const CM_COL=[['ID','id'],['Action',''],['Prénom','prenom'],['Nom','nom'],['Courriel','email'],['Téléphone','telephone'],['Agence','agence'],['Bannière','banniere'],['Ville','ville'],['Type de contact','type_contact'],['Statut','statut'],['Nombre d’envois','nb_envois'],['Premier envoi','premier_envoi'],['Deuxième envoi','deuxieme_envoi'],['Dernier envoi','dernier_envoi'],['A répondu','a_repondu'],['Relances actives','relances_actives'],['Page source','autre_1'],['Vérification','autre_2'],['Notes','notes'],['Ajouté le','created_at']];
+async function cmLireServeur(){
+  const d=await apiGet('/api/crm/courtiers');
+  if(!Array.isArray(d.courtiers))throw new Error('le serveur n’a pas renvoyé la liste');
+  return d.courtiers;
+}
+function cmEcrire(liste,nom){
+  const ws=XLSX.utils.aoa_to_sheet([CM_COL.map(c=>c[0]),...liste.map(c=>CM_COL.map(([,k])=>k?(c[k]??''):''))]);
+  ws['!cols']=CM_COL.map(([t])=>({wch:/Courriel|Page|Notes|ID/.test(t)?38:18}));ws['!autofilter']={ref:ws['!ref']};
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Courtiers');XLSX.writeFile(wb,nom);
+}
+async function telechargerCourtiers(btn){
+  btn.disabled=true;
+  try{
+    const l=await cmLireServeur();if(!l.length)throw new Error('le carnet est vide');
+    cmEcrire(l,`CapturAir_Courtiers_${caJour()}.xlsx`);showNotif(`✅ ${l.length} courtier(s) téléchargé(s)`,'success');
+  }catch(e){showNotif('❌ Téléchargement impossible : '+e.message,'error');}
+  btn.disabled=false;
+}
+// Un contact déjà contacté, désabonné, client ou qui a répondu n'est jamais supprimé : on garderait sinon le risque de lui réécrire.
+const cmProtege=c=>Number(c.nb_envois)>0||!!c.dernier_envoi||Number(c.a_repondu)===1||['Désabonné','Client','Intéressé'].includes(c.statut);
+function cmPlan(lignes,actuels){
+  const par=new Map(actuels.map(c=>[String(c.id),c])),p={supprimer:[],inactiver:[],corriger:[],ignores:0};
+  for(const r of lignes){
+    const a=triPlat(r.Action).trim();if(!a||a==='garder')continue;
+    const c=par.get(String(r.ID||'').trim());
+    if(!c||triPlat(c.email).trim()!==triPlat(r.Courriel).trim()||!['supprimer','corriger'].includes(a)){p.ignores++;continue;}
+    par.delete(String(c.id));
+    if(a==='supprimer'){if(!cmProtege(c))p.supprimer.push(c);else if((c.statut||'Actif')==='Actif')p.inactiver.push({...c,statut:'Inactif'});else p.ignores++;}
+    else{const n={...c};for(const [t,k] of CM_COL)if(['prenom','nom','telephone','agence','banniere','ville','type_contact'].includes(k)&&t in r)n[k]=triTexte(r[t]);p.corriger.push(n);}
+  }
+  return p;
+}
+async function appliquerMenage(input){
+  const f=input.files[0];input.value='';if(!f)return;
+  const btn=document.getElementById('btn-menage'),titre=btn.textContent;btn.disabled=true;
+  try{
+    const wb=XLSX.read(await f.arrayBuffer(),{type:'array'}),lignes=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
+    if(!lignes.length||!('ID' in lignes[0])||!('Action' in lignes[0])||!('Courriel' in lignes[0]))throw new Error('ce n’est pas un fichier de ménage (colonnes ID, Action et Courriel attendues)');
+    const actuels=await cmLireServeur(),p=cmPlan(lignes,actuels),total=p.supprimer.length+p.inactiver.length+p.corriger.length;
+    if(!total){showNotif('Rien à changer dans ce fichier','warning');return;}
+    if(!confirm(`Ménage à appliquer :\n\n• ${p.supprimer.length} à supprimer (jamais contactés)\n• ${p.inactiver.length} à passer en « Inactif » (déjà contactés, historique gardé)\n• ${p.corriger.length} à corriger\n• ${p.ignores} ligne(s) ignorée(s)\n\nUne sauvegarde du carnet sera téléchargée d’abord. La suppression est irréversible. Continuer ?`))return;
+    cmEcrire(actuels,`CapturAir_Sauvegarde_${caJour()}.xlsx`);
+    let ok=0,echecs=0,suite=0;
+    const taches=[...p.corriger.map(c=>()=>apiPut(`/api/crm/courtiers/${c.id}`,c)),
+      // « Inactif » ne bloque pas les relances côté serveur : on les coupe d'abord.
+      ...p.inactiver.map(c=>async()=>{const r=await apiPut(`/api/crm/courtiers/${c.id}/relances`,{actives:0});return r?.success?apiPut(`/api/crm/courtiers/${c.id}`,c):r;}),...p.supprimer.map(c=>()=>apiDelete(`/api/crm/courtiers/${c.id}`))];
+    for(const t of taches){
+      btn.textContent=`⏳ ${ok+echecs}/${total}`;
+      let d;try{d=await t();}catch{}
+      if(d?.success){ok++;suite=0;}else{echecs++;if(++suite===3)break;}
+    }
+    p.supprimer.forEach(c=>courtiersSelectionnes.delete(c.id));
+    await chargerCourtiers();
+    if(ok<total)alert(`Ménage incomplet : ${ok} changement(s) fait(s) sur ${total}. Vous pouvez relancer le même fichier, il reprendra où il s’est arrêté.`);
+    else showNotif(`✅ Ménage terminé : ${ok} changement(s)`,'success');
+  }catch(e){showNotif('❌ '+e.message,'error');}
+  finally{btn.disabled=false;btn.textContent=titre;}
 }
 // ── FILTRES DES COURTIERS ──
 // Chaque filtre garde plusieurs choix : « ou » dans un même filtre, « et » entre les filtres.
