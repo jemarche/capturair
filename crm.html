@@ -3644,21 +3644,21 @@ function vxMaj(){
   b.style.opacity=b.disabled?'0.45':'';b.textContent=`🎉 Envoyer ${n||''} vœux`;
 }
 async function vxContact(mail,nom,entreprise,type){
-  const chercher=()=>corrContacts.find(x=>!/^(courtier|lead)_/.test(x.id)&&x.email?.trim().toLowerCase()===mail);
+  const chercher=()=>corrContacts.find(x=>x.id&&!/^(courtier|lead)_/.test(x.id)&&x.email?.trim().toLowerCase()===mail);
   if(chercher())return chercher().id;
   const f={prenom:'',nom,email:mail,telephone:'',entreprise,type,statut:'Actif'};
   const d=await apiPost('/api/crm/correspondances/contacts',f);
   if(d?.success&&d.id){corrContacts.push({...f,id:d.id});return d.id;}
   corrContacts=(await apiGet('/api/crm/correspondances/contacts')).contacts||[];
   if(chercher())return chercher().id;
-  throw new Error('fiche non créée');
+  throw new Error(`fiche Correspondances impossible à créer pour ${mail}${d?.error?' ('+d.error+')':''}`);
 }
 const VX_ARRET=['quota','cle','domaine','debit'];let vxMotif=null;
-const MOTIF_INCONNU='raison non transmise par le serveur. Regardez dans Resend → Logs.';
+const MOTIF_INCONNU='le serveur n’a donné aucune raison.';
 // Retour : 'ok', 'ignore', 'erreur' (rien n'est parti), 'coupe' (envois refusés) ou 'doute' (réponse perdue).
 async function vxPoster(id,html){
   vxMotif=null;let d;try{d=await apiPost('/api/crm/correspondances/envoyer',{ids:[id],sujet:VOEUX2027_SUJET,contenu_html:html,cci:null,template_id:null});}catch{return 'doute';}
-  vxMotif=d?.motifs?.[0]||null;
+  vxMotif=d?.motifs?.[0]||(d?.success&&!d.motifs?{code:'ancien',message:'le code dans Cloudflare n’est pas à jour, il ne donne pas la raison. Déployez le dernier capturair-portail.js, puis recommencez.'}:null);
   if(d?.success)return d.envoyes===1?'ok':d.ignores?'ignore':vxMotif?.code==='reseau'?'doute':'erreur';
   return /desactiv|refus|requis|Aucun/i.test(d?.error||'')?'coupe':'doute';
 }
