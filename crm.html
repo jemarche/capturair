@@ -3537,7 +3537,8 @@ function vxBanniere(){
   return '';
 }
 function vxHtml(){
-  const b=vxBanniere();if(!b)throw new Error('bannière introuvable. Sauvegardez d’abord votre modèle de vœux 2027 dans Correspondances');
+  // « ?v=2 » oblige Gmail et les navigateurs à prendre la nouvelle image plutôt que leur copie. À augmenter si la bannière change.
+  const b=vxBanniere().replace(/(\/capturair-banniere-2027\.jpg)$/i,'$1?v=2');if(!b)throw new Error('bannière introuvable. Sauvegardez d’abord votre modèle de vœux 2027 dans Correspondances');
   return voeux2027Composer(b,VX_ADRESSE,VX_DESABO).replace(/{{SALUTATION}}/g,'Bonjour,');
 }
 async function vxOuvrir(){
