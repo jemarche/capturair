@@ -26,9 +26,9 @@
   function afficher(){
     if(document.getElementById('bandeau-temoins'))return;
     var b=document.createElement('div');b.id='bandeau-temoins';b.setAttribute('role','region');b.setAttribute('aria-label','Choix des témoins');
-    b.style.cssText='position:fixed;left:16px;right:16px;bottom:16px;z-index:1000;max-width:760px;margin:0 auto;background:#111827;color:#E8EEF5;border:1px solid rgba(58,171,239,.35);border-radius:16px;padding:18px 22px;box-shadow:0 16px 48px rgba(0,0,0,.5);font:400 14px/1.6 "DM Sans",Arial,sans-serif;display:flex;flex-wrap:wrap;gap:14px;align-items:center;';
-    b.innerHTML='<div style="flex:1 1 320px;">Avec votre accord, Google Analytics mesure la fréquentation de ce site à l’aide de témoins (cookies). Il reste désactivé si vous refusez. <a href="confidentialite.html" style="color:#3AABEF;">En savoir plus</a></div>';
-    var st='flex:1 1 110px;background:#1A6FA8;color:#fff;border:0;border-radius:8px;padding:12px 18px;font:500 14px "DM Sans",Arial,sans-serif;cursor:pointer;';
+    b.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:1000;max-width:500px;margin:0 auto;background:#111827;color:#E8EEF5;border:1px solid rgba(58,171,239,.35);border-radius:12px;padding:10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.4);font:400 12px/1.45 "DM Sans",Arial,sans-serif;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;';
+    b.innerHTML='<div style="flex:1 1 270px;">Avec votre accord, Google Analytics mesure les visites à l’aide de témoins (cookies). <a href="confidentialite.html" style="color:#3AABEF;">En savoir plus</a></div>';
+    var st='flex:0 0 auto;background:#1A6FA8;color:#fff;border:0;border-radius:7px;padding:8px 14px;font:500 12px "DM Sans",Arial,sans-serif;cursor:pointer;';
     [['Refuser','non'],['Accepter','oui']].forEach(function(x){var a=document.createElement('button');a.type='button';a.textContent=x[0];a.style.cssText=st;a.onclick=function(){decider(x[1]);};b.appendChild(a);});
     document.body.appendChild(b);
   }
