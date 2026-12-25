@@ -194,7 +194,7 @@
     .su-table{font-size:12px}.su-table td{font-size:12px;overflow-wrap:anywhere}.su-table td:first-child{white-space:nowrap}.su-mini{padding:5px 10px;font-size:11px;white-space:nowrap}
     .vx-dest{border:1px solid var(--border);border-radius:10px;margin-bottom:14px;font-size:13px;overflow:hidden}
     .vx-dest-haut{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 12px;background:var(--light,#f3f6f9);border-bottom:1px solid var(--border)}.vx-dest-haut strong{flex:1;min-width:170px}.vx-dest-haut .search-input{width:170px;padding:7px 10px}
-    #vx-liste{max-height:230px;overflow:auto}#vx-liste label{display:grid;grid-template-columns:20px minmax(0,1.3fr) minmax(0,1fr) 120px;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--border);cursor:pointer}#vx-liste label span{overflow-wrap:anywhere}#vx-liste label.non{color:var(--gray)}#vx-liste small{color:var(--gray)}
+    #vx-liste{max-height:230px;overflow:auto}#vx-liste label{display:grid;grid-template-columns:20px minmax(0,1.3fr) minmax(0,1fr) 150px;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--border);cursor:pointer}#vx-liste label span{overflow-wrap:anywhere}#vx-liste label.non{color:var(--gray)}#vx-liste small{color:var(--gray)}
     #vx-ignores{padding:9px 12px;color:var(--gray)}#vx-ignores summary{cursor:pointer}#vx-ignores div{max-height:120px;overflow:auto;padding-top:6px;line-height:1.7}
     @media(max-width:600px){#vx-liste label{grid-template-columns:20px minmax(0,1fr)}#vx-liste label span:nth-of-type(n+2){grid-column:2}}
     .cf-barre,#cf-listes{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.cf-barre{margin-bottom:20px}
@@ -955,8 +955,8 @@
           <button type="button" class="btn-secondary" onclick="suActualiser(this)">🔄 Actualiser</button><button type="button" class="btn-secondary" onclick="suExporter()">📤 Excel</button>
         </div>
         <div class="su-resume" id="su-resume" role="group" aria-label="Filtrer par statut"></div>
-        <div class="pg" data-pg="suivi"></div>
-        <div class="table-wrap"><table class="data-table su-table"><thead><tr><th>Envoyé le</th><th>Adresse</th><th>Objet</th><th>Type</th><th>Statut</th><th>Livré le</th><th>Ouvert (indice)</th><th>Preuve</th></tr></thead><tbody id="su-tbody"></tbody></table></div>
+        <div class="su-selection"><strong id="su-compte" role="status">0 sélectionné</strong><button type="button" class="btn-secondary" id="su-tout" onclick="suCocherFiltres()"></button><button type="button" class="btn-secondary" onclick="suSel.clear();suRendre()">□ Tout désélectionner</button><button type="button" class="btn-danger" id="su-suppr" onclick="suSupprimer()">🗑️ Supprimer</button><div class="pg" data-pg="suivi"></div></div>
+        <div class="table-wrap"><table class="data-table su-table"><thead><tr><th><input type="checkbox" id="su-page" aria-label="Sélectionner la page" onchange="suVue.forEach(e=>this.checked?suSel.add(suCle(e)):suSel.delete(suCle(e)));suRendre()"></th><th>Envoyé le</th><th>Adresse</th><th>Objet</th><th>Type</th><th>Statut</th><th>Livré le</th><th>Ouvert (indice)</th><th>Preuve</th></tr></thead><tbody id="su-tbody"></tbody></table></div>
       </div></details>
       <details class="tiroir" data-tiroir="actions"><summary>⚠️ Actions automatiques <span class="ti-nb" id="ti-actions"></span></summary><div class="ti-corps">
         <div class="pg" data-pg="actions"></div>
@@ -1777,7 +1777,7 @@
       <div style="width:150px;"><label class="form-label" style="display:block;margin-bottom:6px;" for="vx-nombre">Cocher les premiers</label><input class="form-input" type="number" id="vx-nombre" oninput="vxCocherPremiers()"></div>
     </div>
     <div id="vx-verif-bloc" style="display:none;margin-bottom:14px;"><label style="font-size:13px;"><input type="checkbox" id="vx-verif" onchange="vxMaj()"> <span id="vx-verif-texte"></span></label></div>
-    <p id="vx-etat" role="status" style="font-size:13px;min-height:20px;"></p>
+    <p id="vx-etat" role="status" style="font-size:13px;min-height:20px;white-space:pre-line;line-height:1.6;"></p>
     <div class="modal-actions">
       <button class="btn-secondary" onclick="closeModal('modal-voeux')">Fermer</button>
       <button class="btn-danger" id="vx-stop" style="display:none;" onclick="vxStop=true;this.style.display='none'">Arrêter</button>
@@ -3579,7 +3579,7 @@ const vxDate=c=>(String(c.autre_2||'').match(VX_RE)||[])[1]||'';
 const vxRetirer=v=>String(v||'').split(' | ').filter(x=>x&&!VX_RE.test(x)).join(' | ');
 const vxAujourdhui=()=>courtiers.filter(c=>vxDate(c)===caJour()).length;
 let vxFile=[],vxCoches=new Set(),vxEcartes=new Set(),vxEnCours=false,vxStop=false;
-const vxNouveau=c=>!(Number(c.nb_envois)>0)&&Number(c.a_repondu)!==1;
+const vxNouveau=c=>!(Number(c.nb_envois)>0)&&Number(c.a_repondu)!==1&&!vxDate(c);
 function vxBanniere(){
   for(const t of corrTemplates){
     if(!/v(œ|oe)ux/i.test(t.nom||'')&&!/2027/.test(t.sujet||''))continue;
@@ -3599,13 +3599,13 @@ async function vxOuvrir(){
   let html;
   try{await chargerCorrTemplates();html=vxHtml();}catch(e){showNotif('❌ '+e.message,'error');return;}
   const sel=courtiers.filter(c=>courtiersSelectionnes.has(c.id));
-  const deja=sel.filter(c=>vxDate(c)),exclus=sel.filter(c=>!vxDate(c)&&['Désabonné','Inactif'].includes(c.statut));
-  vxFile=sel.filter(c=>!vxDate(c)&&!['Désabonné','Inactif'].includes(c.statut)).sort((a,b)=>(Number(b.a_repondu)||0)-(Number(a.a_repondu)||0)||((Number(b.nb_envois)||0)>0)-((Number(a.nb_envois)||0)>0));
-  const auj=vxAujourdhui(),max=Math.min(Math.max(0,VX_MAX-auj),vxFile.length),masques=courtiersMasques();
-  document.getElementById('vx-resume').innerHTML=`<strong>${vxFile.length}</strong> courtier(s) à qui souhaiter la bonne année.${deja.length?`<br>${deja.length} les ont déjà reçus : ignorés.`:''}${exclus.length?`<br>${exclus.length} désabonné(s) ou inactif(s) : ignorés.`:''}${masques?`<br><span style="color:var(--orange);">${masques} courtier(s) sélectionné(s) sont masqués par vos filtres.</span>`:''}<br>Envoyés aujourd’hui : ${auj} / ${VX_MAX}`;
+  const deja=sel.filter(c=>vxDate(c)&&!['Désabonné','Inactif'].includes(c.statut)),exclus=sel.filter(c=>['Désabonné','Inactif'].includes(c.statut));
+  vxFile=sel.filter(c=>!['Désabonné','Inactif'].includes(c.statut)).sort((a,b)=>!!vxDate(a)-!!vxDate(b)||(Number(b.a_repondu)||0)-(Number(a.a_repondu)||0)||((Number(b.nb_envois)||0)>0)-((Number(a.nb_envois)||0)>0));
+  const auj=vxAujourdhui(),max=Math.min(Math.max(0,VX_MAX-auj),vxFile.length-deja.length),masques=courtiersMasques();
+  document.getElementById('vx-resume').innerHTML=`<strong>${vxFile.length-deja.length}</strong> courtier(s) à qui souhaiter la bonne année.${deja.length?`<br>${deja.length} les ont déjà reçus : non cochés. Cochez-les dans la liste pour forcer un deuxième envoi.`:''}${exclus.length?`<br>${exclus.length} désabonné(s) ou inactif(s) : ignorés.`:''}${masques?`<br><span style="color:var(--orange);">${masques} courtier(s) sélectionné(s) sont masqués par vos filtres.</span>`:''}<br>Envoyés aujourd’hui : ${auj} / ${VX_MAX}`;
   const n=document.getElementById('vx-nombre');n.max=max;n.min=max?1:0;n.value=Math.min(20,max);
   vxEcartes.clear();document.getElementById('vx-cherche').value='';
-  const ign=[...deja.map(c=>[c,'déjà reçus le '+vxDate(c)]),...exclus.map(c=>[c,c.statut])],zi=document.getElementById('vx-ignores');
+  const ign=exclus.map(c=>[c,c.statut]),zi=document.getElementById('vx-ignores');
   zi.style.display=ign.length?'':'none';zi.open=false;zi.firstElementChild.textContent=`${ign.length} ignoré${ign.length>1?'s':''} : ne recevront rien`;zi.lastElementChild.innerHTML=ign.map(([c,q])=>`${caEsc(c.email)} — ${caEsc(q)}`).join('<br>');
   document.getElementById('vx-verif').checked=false;
   const mail=document.getElementById('vx-essai');if(!mail.value)mail.value=currentUser?.email||'';
@@ -3617,7 +3617,7 @@ const vxPlace=()=>Math.max(0,VX_MAX-vxAujourdhui());
 const vxLot=()=>vxFile.filter(c=>vxCoches.has(c.id));
 function vxCocherPremiers(){
   const n=Math.min(vxPlace(),Math.max(0,Math.floor(Number(document.getElementById('vx-nombre').value)||0)));
-  vxCoches=new Set(vxFile.filter(c=>!vxEcartes.has(c.id)).slice(0,n).map(c=>c.id));document.getElementById('vx-verif').checked=false;vxListe();
+  vxCoches=new Set(vxFile.filter(c=>!vxEcartes.has(c.id)&&!vxDate(c)).slice(0,n).map(c=>c.id));document.getElementById('vx-verif').checked=false;vxListe();
 }
 // Décocher ici retire aussi le courtier de la sélection : il ne reviendra pas dans le lot suivant.
 function vxCocher(el){
@@ -3631,7 +3631,7 @@ function vxToutDecocher(){if(vxEnCours)return;vxCoches.clear();vxListe();}
 function vxListe(){
   const q=triPlat(document.getElementById('vx-cherche').value).trim(),plein=vxCoches.size>=vxPlace();
   const vue=vxFile.filter(c=>!q||triPlat([c.email,c.prenom,c.nom,c.agence,c.banniere].join(' ')).includes(q));
-  document.getElementById('vx-liste').innerHTML=vue.map(c=>{const o=vxCoches.has(c.id);return `<label class="${o?'':'non'}"><input type="checkbox" value="${caEsc(c.id)}" ${o?'checked':''} ${vxEnCours||(!o&&plein)?'disabled':''} onchange="vxCocher(this)"><span><strong>${caEsc(c.email)}</strong><br><small>${caEsc(`${c.prenom||''} ${c.nom||''}`.trim()||'—')}</small></span><span>${caEsc(c.banniere||c.agence||'—')}</span><span>${vxNouveau(c)?'<small style="color:var(--orange);">Jamais contacté</small>':'<small>Déjà contacté</small>'}</span></label>`;}).join('')||`<p style="padding:16px;color:var(--gray);">${vxFile.length?'Aucun résultat.':'Personne à qui écrire dans cette sélection.'}</p>`;
+  document.getElementById('vx-liste').innerHTML=vue.map(c=>{const o=vxCoches.has(c.id);return `<label class="${o?'':'non'}"><input type="checkbox" value="${caEsc(c.id)}" ${o?'checked':''} ${vxEnCours||(!o&&plein)?'disabled':''} onchange="vxCocher(this)"><span><strong>${caEsc(c.email)}</strong><br><small>${caEsc(`${c.prenom||''} ${c.nom||''}`.trim()||'—')}</small></span><span>${caEsc(c.banniere||c.agence||'—')}</span><span>${vxDate(c)?`<small style="color:var(--red);">Déjà reçu le ${vxDate(c)}</small>`:vxNouveau(c)?'<small style="color:var(--orange);">Jamais contacté</small>':'<small>Déjà contacté</small>'}</span></label>`;}).join('')||`<p style="padding:16px;color:var(--gray);">${vxFile.length?'Aucun résultat.':'Personne à qui écrire dans cette sélection.'}</p>`;
   vxMaj();
 }
 function vxMaj(){
@@ -3653,10 +3653,13 @@ async function vxContact(mail,nom,entreprise,type){
   if(chercher())return chercher().id;
   throw new Error('fiche non créée');
 }
+const VX_ARRET=['quota','cle','domaine','debit'];let vxMotif=null;
+const MOTIF_INCONNU='raison non transmise par le serveur. Regardez dans Resend → Logs.';
 // Retour : 'ok', 'ignore', 'erreur' (rien n'est parti), 'coupe' (envois refusés) ou 'doute' (réponse perdue).
 async function vxPoster(id,html){
-  let d;try{d=await apiPost('/api/crm/correspondances/envoyer',{ids:[id],sujet:VOEUX2027_SUJET,contenu_html:html,cci:null,template_id:null});}catch{return 'doute';}
-  if(d?.success)return d.envoyes===1?'ok':d.ignores?'ignore':'erreur';
+  vxMotif=null;let d;try{d=await apiPost('/api/crm/correspondances/envoyer',{ids:[id],sujet:VOEUX2027_SUJET,contenu_html:html,cci:null,template_id:null});}catch{return 'doute';}
+  vxMotif=d?.motifs?.[0]||null;
+  if(d?.success)return d.envoyes===1?'ok':d.ignores?'ignore':vxMotif?.code==='reseau'?'doute':'erreur';
   return /desactiv|refus|requis|Aucun/i.test(d?.error||'')?'coupe':'doute';
 }
 async function vxEssai(btn){
@@ -3667,7 +3670,7 @@ async function vxEssai(btn){
     if(!corrContacts.length)corrContacts=(await apiGet('/api/crm/correspondances/contacts')).contacts||[];
     const r=await vxPoster(await vxContact(mail,'Essai','','externe'),vxHtml());
     if(r==='ok')suVeiller();
-    etat.textContent={ok:`✅ Essai envoyé à ${mail}`,ignore:'⚠️ Cette adresse est désabonnée : aucun envoi.',erreur:'❌ L’essai n’est pas parti.',coupe:'❌ Les envois sont désactivés sur le serveur.',doute:'⚠️ Réponse perdue : regardez votre boîte avant de recommencer.'}[r];
+    etat.textContent={ok:`✅ Essai envoyé à ${mail}`,ignore:'⚠️ Cette adresse est désabonnée : aucun envoi.',erreur:'❌ L’essai n’est pas parti : '+(vxMotif?.message||MOTIF_INCONNU),coupe:'❌ Les envois sont désactivés sur le serveur.',doute:'⚠️ Réponse perdue : regardez votre boîte avant de recommencer.'}[r];
   }catch(e){etat.textContent='❌ '+e.message;}
   btn.disabled=false;
 }
@@ -3675,9 +3678,9 @@ const vxGarde=e=>{e.preventDefault();e.returnValue='';};
 async function vxEnvoyer(){
   if(vxEnCours)return;
   const lot=vxLot(),n=lot.length,etat=document.getElementById('vx-etat'),stop=document.getElementById('vx-stop');
-  if(!lot.length||n>VX_MAX-vxAujourdhui()||!confirm(`Envoyer vos vœux à ${lot.length} courtier(s) maintenant ?`))return;
+  if(!lot.length||n>VX_MAX-vxAujourdhui()||!confirm(`Envoyer vos vœux à ${lot.length} courtier(s) maintenant ?${lot.some(vxDate)?`\n\n⚠️ Deuxième envoi pour : ${lot.filter(vxDate).slice(0,8).map(c=>c.email).join(', ')}${lot.filter(vxDate).length>8?'…':''}`:''}`))return;
   vxEnCours=true;vxStop=false;stop.style.display='';vxListe();window.addEventListener('beforeunload',vxGarde);
-  const b={ok:0,ignore:0,erreur:0},doutes=[];let arret='',suite=0,fait=0;
+  const b={ok:0,ignore:0,erreur:0},doutes=[],raisons=[];let arret='',suite=0,fait=0;
   try{
     const html=vxHtml();corrContacts=(await apiGet('/api/crm/correspondances/contacts')).contacts||[];
     for(const c0 of lot){
@@ -3686,17 +3689,19 @@ async function vxEnvoyer(){
       const url=`/api/crm/courtiers/${c0.id}`;
       let c;try{c=(await apiGet(url)).courtier;}catch{}
       if(!c){arret='lecture d’une fiche impossible';break;}
-      if(vxDate(c)||['Désabonné','Inactif'].includes(c.statut)){b.ignore++;fait++;courtiersSelectionnes.delete(c.id);continue;}
+      if(vxDate(c)!==vxDate(c0)||['Désabonné','Inactif'].includes(c.statut)){b.ignore++;raisons.push(`${c.email} : fiche changée entre-temps, rien n’est envoyé.`);fait++;courtiersSelectionnes.delete(c.id);continue;}
       let id;try{id=await vxContact(String(c.email).trim().toLowerCase(),`${c.prenom||''} ${c.nom||''}`.trim(),c.banniere||c.agence||'','courtier');}catch(e){arret=e.message;break;}
       const avant=vxRetirer(c.autre_2),marque=[avant,`Vœux 2027 envoyés le ${caJour()}`].filter(Boolean).join(' | ');
       let m;try{m=await apiPut(url,{...c,autre_2:marque});}catch{}
       if(!m?.success){arret='suivi impossible à enregistrer, rien n’a été envoyé à '+c.email;break;}
       const r=await vxPoster(id,html);fait++;
       if(r==='doute'){doutes.push(c.email);courtiersSelectionnes.delete(c.id);arret='réponse du serveur perdue';break;}
-      if(r!=='ok'){try{const x=await apiPut(url,{...c,autre_2:avant});if(!x?.success)doutes.push(c.email);}catch{doutes.push(c.email);}}
+      if(r!=='ok'){try{const x=await apiPut(url,{...c,autre_2:c.autre_2||''});if(!x?.success)doutes.push(c.email);}catch{doutes.push(c.email);}}
       if(r==='coupe'){arret='les envois sont désactivés sur le serveur';break;}
       b[r]++;
-      if(r==='erreur'){if(++suite===2){arret='deux échecs de suite (limite quotidienne de Resend atteinte ?)';break;}}
+      if(r!=='ok')raisons.push(`${c.email} : ${vxMotif?.message||(r==='ignore'?'désabonné, rien n’est envoyé.':MOTIF_INCONNU)}`);
+      if(VX_ARRET.includes(vxMotif?.code)){arret='inutile de continuer pour l’instant';break;}
+      if(r==='erreur'){if(++suite===2){arret='deux échecs de suite';break;}}
       else{suite=0;courtiersSelectionnes.delete(c.id);}
     }
   }catch(e){arret=e.message;}
@@ -3704,7 +3709,7 @@ async function vxEnvoyer(){
   await chargerCourtiers();
   if(document.getElementById('modal-voeux').classList.contains('active')&&courtiersSelectionnes.size)await vxOuvrir();else{vxFile=[];vxCoches.clear();const i=document.getElementById('vx-nombre');i.max=0;i.value=0;document.getElementById('vx-resume').textContent='Sélection terminée.';vxListe();}
   suVeiller();
-  etat.textContent=`${arret?'⚠️ Interrompu : '+arret+'. ':'✅ Terminé. '}${b.ok} envoyé(s)${b.ignore?`, ${b.ignore} ignoré(s)`:''}${b.erreur?`, ${b.erreur} échec(s)`:''}.${doutes.length?` À vérifier dans Resend : ${doutes.join(', ')}.`:''}`;
+  etat.textContent=`${arret?'⚠️ Interrompu : '+arret+'. ':b.erreur||!b.ok?'⚠️ Terminé. ':'✅ Terminé. '}${b.ok} envoyé(s)${b.ignore?`, ${b.ignore} ignoré(s)`:''}${b.erreur?`, ${b.erreur} échec(s)`:''}.${doutes.length?` À vérifier dans Resend : ${doutes.join(', ')}.`:''}${raisons.length?'\n'+raisons.map(x=>'• '+x).join('\n'):''}`;
 }
 // ── TIROIRS ET PAGES ──
 const tiMem=(k,v)=>{try{if(v===undefined)return localStorage.getItem('crm_'+k);localStorage.setItem('crm_'+k,v);}catch{return null;}};
@@ -3750,10 +3755,28 @@ function suPlanifier(){
 async function suCharger(recu){
   const d=recu||await apiGet('/api/crm/suivi').catch(()=>({}));
   if(d?.success&&Array.isArray(d.envois))suDonnees={actions:[],consultations:[],...d};else suDonnees={envois:[],actions:[],consultations:[],branche:null};
+  const la=new Set(suDonnees.envois.map(suCle));suSel.forEach(x=>{if(!la.has(x))suSel.delete(x);});
   suParEmail=new Map();for(const e of suDonnees.envois)if(!suParEmail.has(e.email))suParEmail.set(e.email,e);   // du plus récent au plus ancien
   const s=document.getElementById('su-type'),v=s.value,types=[...new Set(suDonnees.envois.map(e=>e.type))].sort();
   s.innerHTML='<option value="">Tous les types</option>'+types.map(t=>`<option>${caEsc(t)}</option>`).join('');if(types.includes(v))s.value=v;
   suRendre();suActions();suConsultations();suPlanifier();
+}
+// Sélection et suppression du suivi. Ne touche ni aux courtiers, ni aux factures, ni à Resend.
+let suSel=new Set(),suVue=[];
+const suCle=e=>e.resend_id+'|'+e.email;
+function suCocherFiltres(){suFiltres().forEach(e=>suSel.add(suCle(e)));suRendre();}
+function suCompte(){
+  const n=suSel.size,p=suVue.filter(e=>suSel.has(suCle(e))).length,c=document.getElementById('su-page'),b=document.getElementById('su-suppr'),vus=new Set(suFiltres().map(suCle)),m=[...suSel].filter(x=>!vus.has(x)).length;
+  document.getElementById('su-compte').textContent=`${n} sélectionné${n>1?'s':''}${m?`, dont ${m} masqué${m>1?'s':''} par les filtres`:''}`;
+  c.checked=p>0&&p===suVue.length;c.indeterminate=p>0&&p<suVue.length;b.disabled=!n;b.style.opacity=n?'':'0.45';b.textContent=`🗑️ Supprimer${n?` (${n})`:''}`;
+}
+async function suSupprimer(cle){
+  const l=suDonnees.envois.filter(e=>cle?suCle(e)===cle:suSel.has(suCle(e)));if(!l.length)return;
+  const f=l.filter(e=>['Facture','Soumission'].includes(e.type)).length;
+  if(!confirm(`Supprimer ${l.length>1?`ces ${l.length} suivis`:`le suivi de ${l[0].email}`} ?\n\nLa preuve d’envoi sera perdue pour de bon.${f?` ⚠️ ${f} concerne${f>1?'nt':''} une facture ou une soumission.`:''}\nLe courriel, lui, a déjà été envoyé : ceci ne l’annule pas.`))return;
+  const d=await apiPost('/api/crm/suivi/supprimer',{envois:l.map(e=>({resend_id:e.resend_id,email:e.email}))}).catch(()=>({}));
+  if(d?.success)l.forEach(e=>suSel.delete(suCle(e)));
+  showNotif(d?.success?`✅ ${d.supprimes} suivi(s) supprimé(s)`:'❌ '+(d?.error||'Suppression non confirmée'),d?.success?'success':'error');await suCharger();cfPreparer();filtrerCourtiers();
 }
 async function suActualiser(b){b.disabled=true;await chargerCourtiers();b.disabled=false;}
 const suCourtier=c=>suParEmail.get(String(c.email||'').trim().toLowerCase());
@@ -3769,9 +3792,10 @@ function suRendre(){
   document.getElementById('su-resume').innerHTML=[['','Tous',base.length],['livre','✅ Livrés',n(e=>e.statut==='livre')],['attente','📤 En attente',n(e=>['accepte','retarde'].includes(e.statut))],['rejete','❌ Rejetés',n(e=>['rejete','echec'].includes(e.statut))],['plainte','🚫 Plaintes',n(e=>e.statut==='plainte')],['ouvert','👁️ Ouverts (indice)',n(e=>e.ouvert_at)]]
     .map(([k,t,x])=>`<button type="button" aria-pressed="${suStatut===k}" onclick="${k?`suChoisir('${k}')`:"suStatut='';suFiltrer()"}">${t} <b>${x}</b></button>`).join('');
   document.getElementById('ti-suivi').textContent=suDonnees.envois.length||'';
-  const liste=suFiltres(),tb=document.getElementById('su-tbody'),vue=pgDecouper('suivi',liste);
-  tb.innerHTML=vue.length?vue.map(e=>`<tr><td>${suHeure(e.envoye_at)}</td><td>${caEsc(e.email)}</td><td>${caEsc(e.sujet||'—')}</td><td style="white-space:nowrap;">${caEsc(e.type)}</td><td>${suBadge(e.statut)}${e.detail?`<br><span style="color:var(--gray);">${caEsc(e.detail.slice(0,140))}</span>`:''}</td><td>${e.livre_at?suHeure(e.livre_at):'—'}</td><td>${e.ouvert_at?`${suHeure(e.ouvert_at)}<br><span style="color:var(--gray);">${Number(e.nb_ouvertures)||1} fois</span>`:'—'}</td><td><button type="button" class="btn-secondary su-mini" data-id="${caEsc(e.resend_id)}" data-mail="${caEsc(e.email)}" onclick="suPreuve(this)">📄 Preuve</button></td></tr>`).join('')
-    :`<tr><td colspan="8" style="text-align:center;padding:26px;color:var(--gray);">${suDonnees.envois.length?'Aucun envoi ne correspond à ces filtres.':suDonnees.branche===null?'Le serveur n’a pas encore le suivi des envois.':suDonnees.branche?'Aucune nouvelle reçue de Resend pour l’instant.':'Il reste à brancher Resend : la clé RESEND_WEBHOOK_SECRET manque dans Cloudflare.'}</td></tr>`;
+  const liste=suFiltres(),tb=document.getElementById('su-tbody'),vue=suVue=pgDecouper('suivi',liste);
+  document.getElementById('su-tout').textContent=`☑️ Sélectionner les ${liste.length} filtrés`;suCompte();
+  tb.innerHTML=vue.length?vue.map(e=>`<tr><td><input type="checkbox" aria-label="Sélectionner ${caEsc(e.email)}" data-cle="${caEsc(suCle(e))}" ${suSel.has(suCle(e))?'checked':''} onchange="this.checked?suSel.add(this.dataset.cle):suSel.delete(this.dataset.cle);suCompte()"></td><td style="white-space:nowrap;">${suHeure(e.envoye_at)}</td><td>${caEsc(e.email)}</td><td>${caEsc(e.sujet||'—')}</td><td style="white-space:nowrap;">${caEsc(e.type)}</td><td>${suBadge(e.statut)}${e.detail?`<br><span style="color:var(--gray);">${caEsc(e.detail.slice(0,140))}</span>`:''}</td><td>${e.livre_at?suHeure(e.livre_at):'—'}</td><td>${e.ouvert_at?`${suHeure(e.ouvert_at)}<br><span style="color:var(--gray);">${Number(e.nb_ouvertures)||1} fois</span>`:'—'}</td><td style="white-space:nowrap;">${e.resend_id.startsWith('echec-')?'':`<button type="button" class="btn-secondary su-mini" data-id="${caEsc(e.resend_id)}" data-mail="${caEsc(e.email)}" onclick="suPreuve(this)">📄 Preuve</button> `}<button type="button" class="btn-danger su-mini" aria-label="Supprimer ce suivi" title="Supprimer ce suivi" data-cle="${caEsc(suCle(e))}" onclick="suSupprimer(this.dataset.cle)">🗑️</button></td></tr>`).join('')
+    :`<tr><td colspan="9" style="text-align:center;padding:26px;color:var(--gray);">${suDonnees.envois.length?'Aucun envoi ne correspond à ces filtres.':suDonnees.branche===null?'Le serveur n’a pas encore le suivi des envois.':suDonnees.branche?'Aucune nouvelle reçue de Resend pour l’instant.':'Il reste à brancher Resend : la clé RESEND_WEBHOOK_SECRET manque dans Cloudflare.'}</td></tr>`;
 }
 function suActions(){
   const l=suDonnees.actions;document.getElementById('ti-actions').textContent=l.filter(a=>!a.annule_at).length||'';
@@ -5321,6 +5345,7 @@ async function corrEnvoyer(){
     let reel;try{reel=await corrIdReel(id);}catch(e){arret=e.message;break;}
     prets.push([id,reel]);
   }
+  const raisons=[];
   if(!arret)for(let i=0;i<prets.length;i+=5){
     const lot=prets.slice(i,i+5);btn.textContent=`⏳ Envoi ${i}/${prets.length}`;
     let d;try{d=await apiPost('/api/crm/correspondances/envoyer',{ids:lot.map(x=>x[1]),sujet,contenu_html:contenuHtml,cci:cci||null,template_id:templateId});}catch(e){d={};}
@@ -5330,6 +5355,7 @@ async function corrEnvoyer(){
       break;
     }
     envoyes+=d.envoyes||0;ignores+=d.ignores||0;erreurs+=d.erreurs||0;
+    (d.motifs||[]).forEach(m=>raisons.push(`${m.email} : ${m.message}`));
     lot.forEach(x=>corrSelectionnes.delete(x[0]));
   }
   btn.innerHTML='📧 Envoyer';btn.disabled=false;
@@ -5337,8 +5363,9 @@ async function corrEnvoyer(){
   if(arret){
     corrMajComposer();
     const adr=doute.map(id=>corrContacts.find(c=>c.id===id)?.email).filter(Boolean);
-    alert(`Envoi interrompu : ${arret}.\n${bilan}.\n${corrSelectionnes.size} destinataire(s) restent sélectionnés et n'ont rien reçu.${adr.length?`\n\nÀ vérifier avant tout renvoi (peut-être déjà reçu) :\n${adr.join('\n')}`:''}`);
+    alert(`Envoi interrompu : ${arret}.\n${bilan}.\n${corrSelectionnes.size} destinataire(s) restent sélectionnés et n'ont rien reçu.${adr.length?`\n\nÀ vérifier avant tout renvoi (peut-être déjà reçu) :\n${adr.join('\n')}`:''}${raisons.length?`\n\nRaisons :\n${raisons.join('\n')}`:''}`);
   } else {
+    if(raisons.length)alert(`${bilan}.\n\n${raisons.join('\n')}`);
     showNotif(`${erreurs||!envoyes?'⚠️':'✅'} ${bilan}`,erreurs||!envoyes?'warning':'success');
     hubSelectionnes.clear();
     corrSelectionnes.clear();
