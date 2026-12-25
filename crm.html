@@ -2133,7 +2133,7 @@ async function outlookBadge(){
 async function oSousFiltresCharger(){
   try{const d=await apiGet('/api/crm/inbox/filtres');const cont=document.getElementById('outlook-sous-filtres');
     if(!cont)return;
-    cont.innerHTML=(d.filtres||[]).map(f=>`<a class="nav-item" href="#" onclick="oFiltreOuvrir('${f.id}','${(f.nom||'').replace(/'/g,'')}')" style="padding-left:62px;font-size:12px;display:flex;align-items:center;">🔖 ${f.nom}<span onclick="event.stopPropagation();event.preventDefault();oFiltreSupprimerDef('${f.id}')" title="Supprimer ce filtre" style="margin-left:auto;padding:0 6px;color:var(--gray);">×</span></a>`).join('');
+    cont.innerHTML=(d.filtres||[]).map(f=>`<a class="nav-item" href="#" onclick="oFiltreOuvrir('${f.id}','${caEsc((f.nom||'').replace(/['\\]/g,''))}')" style="padding-left:62px;font-size:12px;display:flex;align-items:center;">🔖 ${caEsc(f.nom)}<span onclick="event.stopPropagation();event.preventDefault();oFiltreSupprimerDef('${f.id}')" title="Supprimer ce filtre" style="margin-left:auto;padding:0 6px;color:var(--gray);">×</span></a>`).join('');
   }catch(e){}
 }
 function oFiltreOuvrir(id,nom){oVue='reception';oFiltreId=id;oFiltreNom=nom;oFiltreLocal=null;oSel=new Set();oConvId=null;showPage('outlook');}
@@ -2187,11 +2187,11 @@ function oRenderListe(){
       <div style="flex:1;min-width:0;">
         <div style="display:flex;align-items:center;gap:6px;">
           <span>${pastille[c.statut]||''}</span>${c.prioritaire?'<span>⭐</span>':''}
-          <span style="font-size:13px;color:var(--navy);${gras}overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${c.contact_email}</span>
+          <span style="font-size:13px;color:var(--navy);${gras}overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${caEsc(c.contact_email)}</span>
           <span style="margin-left:auto;font-size:10px;color:var(--gray);white-space:nowrap;">${oDateRel(c.dernier_message)}</span>
         </div>
-        <div style="font-size:11px;color:var(--navy);${gras}overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${c.sujet_initial||'(sans sujet)'} ${c.nb_pj>0?'📎':''}</div>
-        <div style="font-size:11px;color:var(--gray);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${c.banniere?`<span style="color:var(--blue);">[${c.banniere}]</span> `:''}${c.extrait||''}</div>
+        <div style="font-size:11px;color:var(--navy);${gras}overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${caEsc(c.sujet_initial||'(sans sujet)')} ${c.nb_pj>0?'📎':''}</div>
+        <div style="font-size:11px;color:var(--gray);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${c.banniere?`<span style="color:var(--blue);">[${caEsc(c.banniere)}]</span> `:''}${caEsc(c.extrait||'')}</div>
       </div>
     </div>`;
   }).join('');
@@ -2236,12 +2236,12 @@ function oRenderLecture(d){
   if(!d){cont.innerHTML='<div style="padding:60px 20px;text-align:center;color:var(--gray);font-size:13px;">📬 Sélectionnez une conversation dans la liste pour la lire ici.</div>';return;}
   const c=d.conversation,msgs=d.messages||[],pjs=d.pieces_jointes||[];
   const pastille={a_repondre:'🔴 À répondre',en_attente:'🟡 En attente',termine:'🟢 Terminé'};
-  const ctx=d.contexte?`<div style="background:rgba(26,143,209,0.07);border:1px solid rgba(26,143,209,0.2);border-radius:8px;padding:8px 12px;font-size:12px;margin:10px 0;">💼 Courtier ${d.contexte.banniere||''} ${d.contexte.ville?('· '+d.contexte.ville):''} · ${d.contexte.nb_envois} prospection(s) reçue(s)${d.contexte.rdv_clique?' · 📅 a utilisé le lien RDV':''}</div>`:'';
+  const ctx=d.contexte?`<div style="background:rgba(26,143,209,0.07);border:1px solid rgba(26,143,209,0.2);border-radius:8px;padding:8px 12px;font-size:12px;margin:10px 0;">💼 Courtier ${caEsc(d.contexte.banniere||'')} ${d.contexte.ville?('· '+caEsc(d.contexte.ville)):''} · ${d.contexte.nb_envois} prospection(s) reçue(s)${d.contexte.rdv_clique?' · 📅 a utilisé le lien RDV':''}</div>`:'';
   const dernierId=msgs.length?msgs[msgs.length-1].id:null;
   cont.innerHTML=`
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-      <strong style="font-size:15px;color:var(--navy);">${c.contact_email}</strong>
-      <span style="font-size:11px;background:var(--bg,#F7FAFC);border:1px solid var(--border);border-radius:100px;padding:2px 10px;">${c.contact_type}</span>
+      <strong style="font-size:15px;color:var(--navy);">${caEsc(c.contact_email)}</strong>
+      <span style="font-size:11px;background:var(--bg,#F7FAFC);border:1px solid var(--border);border-radius:100px;padding:2px 10px;">${caEsc(c.contact_type)}</span>
       <span style="font-size:11px;">${pastille[c.statut]||''}</span>
       ${c.prioritaire?'<span>⭐</span>':''}${c.spam?'<span style="font-size:11px;color:#C0392B;">🚫 Spam</span>':''}
     </div>
@@ -2255,7 +2255,7 @@ function oRenderLecture(d){
       <button class="btn-secondary" style="font-size:12px;padding:6px 12px;" onclick="oMaj({lu:0},true)">📖 Marquer non lu</button>
       <button class="btn-secondary" style="font-size:12px;padding:6px 12px;" onclick="oSel=new Set(['${c.id}']);${oVue==='corbeille'?'oPurgerSel()':'oCorbeilleSel()'}">🗑️</button>
     </div>
-    ${pjs.length?`<div style="font-size:12px;margin-bottom:10px;">📎 ${pjs.map(p=>p.cle_r2?`<a href="${API}/api/crm/inbox/pj/${p.id}?t=${authToken}" target="_blank" style="color:var(--blue);margin-right:10px;">${p.nom_fichier} (${Math.round((p.taille||0)/1024)} Ko)</a>`:`<span style="color:var(--gray);margin-right:10px;">${p.nom_fichier} (non conservée)</span>`).join('')}</div>`:''}
+    ${pjs.length?`<div style="font-size:12px;margin-bottom:10px;">📎 ${pjs.map(p=>p.cle_r2?`<a href="${API}/api/crm/inbox/pj/${p.id}?t=${authToken}" target="_blank" style="color:var(--blue);margin-right:10px;">${caEsc(p.nom_fichier)} (${Math.round((p.taille||0)/1024)} Ko)</a>`:`<span style="color:var(--gray);margin-right:10px;">${caEsc(p.nom_fichier)} (non conservée)</span>`).join('')}</div>`:''}
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
       ${msgs.map(m=>`<button class="btn-secondary" id="o-fil-${m.id}" style="font-size:11px;padding:4px 10px;" onclick="oVoirMsg('${m.id}')">${m.direction==='entrant'?'📨 Lui':'📤 Vous'} · ${new Date(m.created_at).toLocaleDateString('fr-CA',{day:'numeric',month:'short'})}</button>`).join('')}
     </div>
@@ -2380,7 +2380,7 @@ function orOuvrir(){
   document.getElementById('or-citation-clean').disabled=!champs;
   document.getElementById('or-citation-mode').value=champs?'nettoyee':oCitationWeb3Forms(source)||!source?'aucune':'integrale';
   const sel=document.getElementById('or-template');
-  sel.innerHTML='<option value="">✍️ Réponse libre (gabarit CapturAir + signature)</option>'+(oTemplates||[]).map(t=>`<option value="${t.id}">${t.nom||t.titre||'Modèle'}</option>`).join('');
+  sel.innerHTML='<option value="">✍️ Réponse libre (gabarit CapturAir + signature)</option>'+(oTemplates||[]).map(t=>`<option value="${t.id}">${caEsc(t.nom||t.titre||'Modèle')}</option>`).join('');
   sel.value='';
   document.getElementById('modal-o-repondre').classList.add('active');
   orApercu();
@@ -2572,7 +2572,7 @@ function renderDashboard(){
   ];
   document.getElementById('pipeline-kanban').innerHTML=STATUTS.map(s=>{
     const items=leads.filter(l=>l.statut===s.key);
-    return `<div class="pipeline-col"><div class="pipeline-col-header" style="color:${s.color};"><span class="pipeline-col-title">${s.label}</span><span class="pipeline-count">${items.length}</span></div>${items.length===0?'<div style="font-size:11px;color:var(--gray);text-align:center;padding:12px 0;">Vide</div>':items.slice(0,4).map(l=>`<div class="pipeline-card" onclick="ouvrirDossier('${l.id}')"><div class="pipeline-card-name">${l.prenom} ${l.nom}</div><div class="pipeline-card-service">${l.type_service||'—'}</div><div class="pipeline-card-num">${l.num_soumission||''}</div></div>`).join('')}</div>`;
+    return `<div class="pipeline-col"><div class="pipeline-col-header" style="color:${s.color};"><span class="pipeline-col-title">${s.label}</span><span class="pipeline-count">${items.length}</span></div>${items.length===0?'<div style="font-size:11px;color:var(--gray);text-align:center;padding:12px 0;">Vide</div>':items.slice(0,4).map(l=>`<div class="pipeline-card" onclick="ouvrirDossier('${l.id}')"><div class="pipeline-card-name">${caEsc(l.prenom)} ${caEsc(l.nom)}</div><div class="pipeline-card-service">${caEsc(l.type_service||'—')}</div><div class="pipeline-card-num">${caEsc(l.num_soumission||'')}</div></div>`).join('')}</div>`;
   }).join('');
 }
 
@@ -2583,8 +2583,8 @@ function renderLeads(data){
   if(!list.length){tbody.innerHTML=`<tr><td colspan="8"><div class="empty-state"><div class="empty-state-icon">📁</div><div>Aucun dossier</div></div></td></tr>`;return;}
   tbody.innerHTML=list.map(l=>{
     const p=projets.find(pr=>pr.lead_id===l.id||pr.num_soumission===l.num_soumission);
-    const projetBadge=p?`<span style="font-size:10px;background:rgba(155,89,182,0.15);color:#9B59B6;padding:2px 8px;border-radius:100px;">🚁 ${p.statut||'—'}</span>`:'<span style="font-size:10px;color:var(--gray);">—</span>';
-    return `<tr onclick="ouvrirDossier('${l.id}')"><td><div style="font-weight:600;">${l.num_soumission||'—'}</div><span class="badge ${l.num_soumission?.startsWith('MAN')?'badge-man':'badge-web'}">${l.num_soumission?.startsWith('MAN')?'📝 Manuel':'🌐 Web'}</span></td><td><strong>${l.prenom} ${l.nom}</strong><br><span style="font-size:11px;color:var(--gray);">${l.courriel}</span></td><td style="font-size:12px;">${l.type_service||'—'}</td><td>${l.ville||'—'}</td><td>${badgeStatut(l.statut)}</td><td>${projetBadge}</td><td>${ageDossier(l.created_at)}</td><td style="font-size:12px;">${l.assigne_a||'Mohand'}</td></tr>`;
+    const projetBadge=p?`<span style="font-size:10px;background:rgba(155,89,182,0.15);color:#9B59B6;padding:2px 8px;border-radius:100px;">🚁 ${caEsc(p.statut||'—')}</span>`:'<span style="font-size:10px;color:var(--gray);">—</span>';
+    return `<tr onclick="ouvrirDossier('${l.id}')"><td><div style="font-weight:600;">${caEsc(l.num_soumission||'—')}</div><span class="badge ${l.num_soumission?.startsWith('MAN')?'badge-man':'badge-web'}">${l.num_soumission?.startsWith('MAN')?'📝 Manuel':'🌐 Web'}</span></td><td><strong>${caEsc(l.prenom)} ${caEsc(l.nom)}</strong><br><span style="font-size:11px;color:var(--gray);">${caEsc(l.courriel)}</span></td><td style="font-size:12px;">${caEsc(l.type_service||'—')}</td><td>${caEsc(l.ville||'—')}</td><td>${badgeStatut(l.statut)}</td><td>${projetBadge}</td><td>${ageDossier(l.created_at)}</td><td style="font-size:12px;">${caEsc(l.assigne_a||'Mohand')}</td></tr>`;
   }).join('');
 }
 function filtrerLeads(){
@@ -2687,7 +2687,7 @@ function ouvrirDossier(id){
   const init=`${currentLead.prenom[0]||''}${currentLead.nom[0]||''}`.toUpperCase();
   document.getElementById('dossier-avatar').textContent=init;
   document.getElementById('dossier-nom').textContent=`${currentLead.prenom} ${currentLead.nom}`;
-  document.getElementById('dossier-meta').innerHTML=`${currentLead.courriel} · ${currentLead.telephone||'—'} · ${currentLead.ville||'—'}<br>${badgeStatut(currentLead.statut)} <span style="font-size:11px;color:var(--gray);margin-left:8px;">${currentLead.num_soumission||''}</span> ${ageDossier(currentLead.created_at)}`;
+  document.getElementById('dossier-meta').innerHTML=`${caEsc(currentLead.courriel)} · ${caEsc(currentLead.telephone||'—')} · ${caEsc(currentLead.ville||'—')}<br>${badgeStatut(currentLead.statut)} <span style="font-size:11px;color:var(--gray);margin-left:8px;">${caEsc(currentLead.num_soumission||'')}</span> ${ageDossier(currentLead.created_at)}`;
   ['prenom','nom','courriel','telephone'].forEach(f=>document.getElementById(`info-${f}`).value=currentLead[f]||'');
   document.getElementById('info-service').value=currentLead.type_service||'';
   document.getElementById('info-date').value=currentLead.date_souhaitee?.split('T')[0]||'';
@@ -2725,7 +2725,7 @@ async function appliquerStatut(){
   const s=document.getElementById('select-statut').value;
   await apiPut(`/api/crm/leads/${currentLead.id}`,{...currentLead,statut:s});
   currentLead.statut=s;renderFluxStatut(s);
-  document.getElementById('dossier-meta').innerHTML=`${currentLead.courriel} · ${currentLead.telephone||'—'} · ${currentLead.ville||'—'}<br>${badgeStatut(s)}`;
+  document.getElementById('dossier-meta').innerHTML=`${caEsc(currentLead.courriel)} · ${caEsc(currentLead.telephone||'—')} · ${caEsc(currentLead.ville||'—')}<br>${badgeStatut(s)}`;
   closeModal('modal-statut');showNotif('✅ Statut mis à jour','success');await chargerLeads();
 }
 async function dupliquerLead(){if(!currentLead)return;const d=await apiPost(`/api/crm/leads/${currentLead.id}/dupliquer`,{});if(d.success){showNotif('✅ Dossier dupliqué','success');await chargerLeads();renderDashboard();}else showNotif('❌ '+d.error,'error');}
@@ -2915,7 +2915,7 @@ function calculerSoumission(){
   const bNet=Math.max(0,b-remise);
   const d=parseFloat(document.getElementById('soum-deplacement').value)||0,p=parseFloat(document.getElementById('soum-postprod').value)||0;
   const{s,t,q,tot}=calcMtx(bNet,d,p);
-  document.getElementById('soum-fin-table').innerHTML=`<tr><td>Honoraires (${currentLead?.type_service||'—'})</td><td>${fmt(b)}</td></tr>${remise>0?`<tr style="color:var(--green)"><td>Remise</td><td>-${fmt(remise)}</td></tr><tr><td><strong>Prix net</strong></td><td><strong>${fmt(bNet)}</strong></td></tr>`:''}${d>0?`<tr><td>Frais de déplacement</td><td>${fmt(d)}</td></tr>`:''} ${p>0?`<tr><td>Postproduction</td><td>${fmt(p)}</td></tr>`:''}<tr style="color:var(--gray)"><td>Sous-total</td><td>${fmt(s)}</td></tr><tr style="color:var(--gray)"><td>TPS (5%) — 782828008RT0002</td><td>${fmt(t)}</td></tr><tr style="color:var(--gray)"><td>TVQ (9,975%) — 4016921721TQ0001</td><td>${fmt(q)}</td></tr><tr class="fin-total"><td>💰 TOTAL (taxes incluses)</td><td>${fmt(tot)}</td></tr>`;
+  document.getElementById('soum-fin-table').innerHTML=`<tr><td>Honoraires (${caEsc(currentLead?.type_service||'—')})</td><td>${fmt(b)}</td></tr>${remise>0?`<tr style="color:var(--green)"><td>Remise</td><td>-${fmt(remise)}</td></tr><tr><td><strong>Prix net</strong></td><td><strong>${fmt(bNet)}</strong></td></tr>`:''}${d>0?`<tr><td>Frais de déplacement</td><td>${fmt(d)}</td></tr>`:''} ${p>0?`<tr><td>Postproduction</td><td>${fmt(p)}</td></tr>`:''}<tr style="color:var(--gray)"><td>Sous-total</td><td>${fmt(s)}</td></tr><tr style="color:var(--gray)"><td>TPS (5%) — 782828008RT0002</td><td>${fmt(t)}</td></tr><tr style="color:var(--gray)"><td>TVQ (9,975%) — 4016921721TQ0001</td><td>${fmt(q)}</td></tr><tr class="fin-total"><td>💰 TOTAL (taxes incluses)</td><td>${fmt(tot)}</td></tr>`;
 }
 function setAcompte(v){
   document.querySelectorAll('.acompte-btn').forEach(b=>b.classList.remove('active'));
@@ -2986,7 +2986,7 @@ async function envoyerSoumission(){
   await sauverSoumissionManuel(true);
   const c=document.getElementById('soum-conditions').checked;
   document.getElementById('confirm-envoi-title').textContent='📧 Envoyer la soumission';
-  document.getElementById('confirm-envoi-msg').innerHTML=`La soumission <strong>${currentSoumission?.num_soumission}</strong> sera envoyée à <strong>${currentLead?.courriel}</strong> + duplicata@capturair.com.`;
+  document.getElementById('confirm-envoi-msg').innerHTML=`La soumission <strong>${caEsc(currentSoumission?.num_soumission)}</strong> sera envoyée à <strong>${caEsc(currentLead?.courriel)}</strong> + duplicata@capturair.com.`;
   document.getElementById('confirm-envoi-warning').style.display=!c?'flex':'none';
   pendingEnvoi={type:'soumission'};
   document.getElementById('modal-confirm-envoi').classList.add('active');
@@ -3029,7 +3029,7 @@ async function chargerProjetDossier(){
   afficherPaiementGalerie(d.paiement);
   document.getElementById('projet-stripe-result').style.display='none';
   const statutColors={'EN_ATTENTE':'var(--gray)','ENVOYE':'var(--blue)','SELECTION':'var(--orange)','DEJA_PAYE':'var(--green)','PAYE':'var(--green)','LIVRE':'#27AE60'};
-  document.getElementById('projet-statut-badge').innerHTML=`<span class="badge" style="background:rgba(0,0,0,0.08);color:${statutColors[currentProjet.statut]||'var(--gray)'};">${currentProjet.statut||'—'}</span>`;
+  document.getElementById('projet-statut-badge').innerHTML=`<span class="badge" style="background:rgba(0,0,0,0.08);color:${statutColors[currentProjet.statut]||'var(--gray)'};">${caEsc(currentProjet.statut||'—')}</span>`;
   if(currentProjet.token_acces){
     const url=`https://capturair.com/client.html?token=${currentProjet.token_acces}`;
     document.getElementById('projet-galerie-url').textContent=url;
@@ -3045,7 +3045,7 @@ async function chargerProjetDossier(){
 function renderMedias(medias){
   const grid=document.getElementById('media-grid');
   if(!medias.length){grid.innerHTML='<div style="font-size:13px;color:var(--gray);padding:12px 0;">Aucun média — uploadez des photos/vidéos ci-dessus</div>';return;}
-  grid.innerHTML=medias.map(m=>`<div class="media-item">${m.type==='VIDEO'?`<div style="background:#111;display:flex;align-items:center;justify-content:center;height:100%;"><span style="font-size:32px;">🎬</span></div>`:`<img src="${m.preview_url||''}" alt="${m.nom_fichier}" loading="lazy">`}<button class="media-item-del" data-media-index="${medias.indexOf(m)}">✕</button><div style="position:absolute;bottom:4px;left:4px;background:rgba(0,0,0,0.6);color:white;font-size:9px;padding:2px 6px;border-radius:4px;">${m.nom_fichier?.split('.').pop()?.toUpperCase()||''}</div></div>`).join('');
+  grid.innerHTML=medias.map(m=>`<div class="media-item">${m.type==='VIDEO'?`<div style="background:#111;display:flex;align-items:center;justify-content:center;height:100%;"><span style="font-size:32px;">🎬</span></div>`:`<img src="${caEsc(m.preview_url||'')}" alt="${caEsc(m.nom_fichier)}" loading="lazy">`}<button class="media-item-del" data-media-index="${medias.indexOf(m)}">✕</button><div style="position:absolute;bottom:4px;left:4px;background:rgba(0,0,0,0.6);color:white;font-size:9px;padding:2px 6px;border-radius:4px;">${caEsc(m.nom_fichier?.split('.').pop()?.toUpperCase()||'')}</div></div>`).join('');
   grid.querySelectorAll('[data-media-index]').forEach(btn=>{const m=medias[Number(btn.dataset.mediaIndex)];btn.onclick=()=>supprimerMedia(m.id,m.nom_fichier);});
 }
 async function sauverProjet(){
@@ -3314,7 +3314,7 @@ function renderSoumissions(){
   tbody.innerHTML=soumissions.map(s=>{
     const b=(s.prix_base_manuel>0)?s.prix_base_manuel:(s.prix_base||0);const bNet=Math.max(0,b-(s.remise||0));const tot=((bNet+(s.frais_deplacement||0)+(s.frais_postprod||0))*1.14975).toFixed(2);
     const cn=s.client_nom||(s.prenom&&s.nom?`${s.prenom} ${s.nom}`:'—');
-    return `<tr onclick="ouvrirDossierDoc('${s.projet_id}','soumission')"><td><strong>${s.num_soumission||'—'}</strong></td><td>${cn}</td><td style="font-size:12px;">${s.nom_projet||s.type_service||'—'}</td><td>${b>0?fmt(parseFloat(tot)):'—'}</td><td>${badgeDoc(s.statut)}</td><td style="font-size:11px;">${badgePaiement(s.statut_paiement)}</td><td style="font-size:11px;">${s.created_at?formatDate(s.created_at):'—'}</td><td onclick="event.stopPropagation()"><button class="btn-secondary" style="padding:5px 10px;font-size:11px;" onclick="window.open('${API}/api/crm/soumissions/${s.id}/apercu','_blank')">👁️</button></td></tr>`;
+    return `<tr onclick="ouvrirDossierDoc('${s.projet_id}','soumission')"><td><strong>${caEsc(s.num_soumission||'—')}</strong></td><td>${caEsc(cn)}</td><td style="font-size:12px;">${caEsc(s.nom_projet||s.type_service||'—')}</td><td>${b>0?fmt(parseFloat(tot)):'—'}</td><td>${badgeDoc(s.statut)}</td><td style="font-size:11px;">${badgePaiement(s.statut_paiement)}</td><td style="font-size:11px;">${s.created_at?formatDate(s.created_at):'—'}</td><td onclick="event.stopPropagation()"><button class="btn-secondary" style="padding:5px 10px;font-size:11px;" onclick="window.open('${API}/api/crm/soumissions/${s.id}/apercu','_blank')">👁️</button></td></tr>`;
   }).join('');
 }
 function ouvrirDossierDoc(leadId,tab){
@@ -3329,7 +3329,7 @@ function renderProjetsList(){
   tbody.innerHTML=projets.map(p=>{
     const exp=p.token_expires?new Date(p.token_expires).toLocaleDateString('fr-CA'):'—';
     const lead=leads.find(l=>l.id===p.lead_id||l.num_soumission===p.num_soumission);
-    return `<tr onclick="${lead?`ouvrirDossier('${lead.id}');setTimeout(()=>switchTab('projet'),200)`:''}"><td><strong>${p.nom||'—'}</strong></td><td>${p.client_nom||'—'}</td><td style="font-size:12px;">${p.num_soumission||p.lead_num_soumission||'—'}</td><td>${badgeGalerie(p.statut)}</td><td style="font-size:12px;">—</td><td style="font-size:12px;">${exp}</td><td onclick="event.stopPropagation()"><button class="btn-secondary" style="padding:5px 10px;font-size:11px;" onclick="window.open('https://capturair.com/client.html?token=${p.token_acces}','_blank')">🔗</button></td></tr>`;
+    return `<tr onclick="${lead?`ouvrirDossier('${lead.id}');setTimeout(()=>switchTab('projet'),200)`:''}"><td><strong>${caEsc(p.nom||'—')}</strong></td><td>${caEsc(p.client_nom||'—')}</td><td style="font-size:12px;">${caEsc(p.num_soumission||p.lead_num_soumission||'—')}</td><td>${badgeGalerie(p.statut)}</td><td style="font-size:12px;">—</td><td style="font-size:12px;">${exp}</td><td onclick="event.stopPropagation()"><button class="btn-secondary" style="padding:5px 10px;font-size:11px;" onclick="window.open('https://capturair.com/client.html?token=${p.token_acces}','_blank')">🔗</button></td></tr>`;
   }).join('');
 }
 function renderFactures(){
@@ -3337,7 +3337,7 @@ function renderFactures(){
   if(!factures.length){tbody.innerHTML=`<tr><td colspan="7"><div class="empty-state"><div class="empty-state-icon">📄</div><div>Aucune facture</div></div></td></tr>`;return;}
   tbody.innerHTML=factures.map(f=>{
     const m=f.fin,tot=m?m.total/100:null,sol=m?m.solde/100:null;
-    return `<tr onclick="ouvrirDossierDoc('${f.projet_id}','facture')"><td><strong>${f.num_facture||'—'}</strong></td><td>${f.client_nom||'—'}</td><td style="font-size:12px;">${f.type_service||'—'}</td><td>${tot!==null?fmt(tot):'—'}</td><td style="color:var(--blue);font-weight:600;">${sol===null?'À vérifier':m.alerte?'À vérifier':sol>0?fmt(sol):m.total>0?'✅ Soldé':'—'}</td><td>${badgeDoc(f.statut)}</td><td onclick="event.stopPropagation()"><button class="btn-secondary" style="padding:5px 10px;font-size:11px;" onclick="window.open('${API}/api/crm/factures/${f.id}/apercu','_blank')">👁️</button></td></tr>`;
+    return `<tr onclick="ouvrirDossierDoc('${f.projet_id}','facture')"><td><strong>${caEsc(f.num_facture||'—')}</strong></td><td>${caEsc(f.client_nom||'—')}</td><td style="font-size:12px;">${caEsc(f.type_service||'—')}</td><td>${tot!==null?fmt(tot):'—'}</td><td style="color:var(--blue);font-weight:600;">${sol===null?'À vérifier':m.alerte?'À vérifier':sol>0?fmt(sol):m.total>0?'✅ Soldé':'—'}</td><td>${badgeDoc(f.statut)}</td><td onclick="event.stopPropagation()"><button class="btn-secondary" style="padding:5px 10px;font-size:11px;" onclick="window.open('${API}/api/crm/factures/${f.id}/apercu','_blank')">👁️</button></td></tr>`;
   }).join('');
 }
 function renderUtilisateurs(){
@@ -3407,10 +3407,10 @@ async function checkDoublonModal(){const c=document.getElementById('new-courriel
 function fmt(n){return n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',')+' $';}
 function formatDate(s){if(!s)return'—';const d=new Date(s);if(isNaN(d))return s;const j=['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'],m=['jan','fév','mar','avr','mai','jun','jul','aoû','sep','oct','nov','déc'];return`${j[d.getDay()]} ${d.getDate()} ${m[d.getMonth()]} ${d.getFullYear()}`;}
 function ageDossier(c){if(!c)return'';const j=Math.floor((Date.now()-new Date(c))/(86400000));const cl=j<=7?'age-fresh':j<=30?'age-medium':'age-old';return`<span class="age-badge ${cl}">${j}j</span>`;}
-function badgeStatut(s){const m={'Nouveau':'nouveau','Contacté':'contacte','Soumission envoyée':'soumis','En attente acompte':'attente','Acompte reçu':'acompte','RDV confirmé':'acompte','RDV ajourné':'modif','RDV à replanifier':'modif','Sur site':'prod','En postproduction':'prod','Galerie envoyée':'livre','Sélection faite':'livre','Solde en attente':'soumis','Payé complet':'paye','Livré':'livre','Remerciements envoyés':'paye','Avis demandé':'paye','Fermé':'ferme'};return`<span class="badge badge-${m[s]||'nouveau'}">${s||'Nouveau'}</span>`;}
-function badgeDoc(s){const m={'BROUILLON':'brouillon','ENVOYE':'envoye','ACCEPTE':'paye','REFUSE':'ferme','PAYE':'paye'};return`<span class="badge badge-${m[s]||'brouillon'}">${s||'—'}</span>`;}
-function badgeGalerie(s){const m={'EN_ATTENTE':'brouillon','ENVOYE':'envoye','SELECTION':'soumis','DEJA_PAYE':'paye','PAYE':'paye','LIVRE':'livre'};return`<span class="badge badge-${m[s]||'brouillon'}">${s||'—'}</span>`;}
-function badgePaiement(s){if(!s)return'—';const m={'EN_ATTENTE':'⏳','ACOMPTE_RECU':'💰','PAYE_COMPLET':'✅','REMBOURSE':'↩️'};return`${m[s]||s}`;}
+function badgeStatut(s){const m={'Nouveau':'nouveau','Contacté':'contacte','Soumission envoyée':'soumis','En attente acompte':'attente','Acompte reçu':'acompte','RDV confirmé':'acompte','RDV ajourné':'modif','RDV à replanifier':'modif','Sur site':'prod','En postproduction':'prod','Galerie envoyée':'livre','Sélection faite':'livre','Solde en attente':'soumis','Payé complet':'paye','Livré':'livre','Remerciements envoyés':'paye','Avis demandé':'paye','Fermé':'ferme'};return`<span class="badge badge-${m[s]||'nouveau'}">${caEsc(s||'Nouveau')}</span>`;}
+function badgeDoc(s){const m={'BROUILLON':'brouillon','ENVOYE':'envoye','ACCEPTE':'paye','REFUSE':'ferme','PAYE':'paye'};return`<span class="badge badge-${m[s]||'brouillon'}">${caEsc(s||'—')}</span>`;}
+function badgeGalerie(s){const m={'EN_ATTENTE':'brouillon','ENVOYE':'envoye','SELECTION':'soumis','DEJA_PAYE':'paye','PAYE':'paye','LIVRE':'livre'};return`<span class="badge badge-${m[s]||'brouillon'}">${caEsc(s||'—')}</span>`;}
+function badgePaiement(s){if(!s)return'—';const m={'EN_ATTENTE':'⏳','ACOMPTE_RECU':'💰','PAYE_COMPLET':'✅','REMBOURSE':'↩️'};return`${m[s]||caEsc(s)}`;}
 function showNotif(msg,type=''){const el=document.createElement('div');el.className=`notif ${type}`;el.textContent=msg;document.body.appendChild(el);setTimeout(()=>el.remove(),4000);}
 window.addEventListener('beforeunload',e=>{if(hasUnsaved){e.preventDefault();e.returnValue='';}});
 
@@ -4101,7 +4101,7 @@ async function renderHistoriqueCourtiers(){
   const historique=d.historique||[];
   const tbody=document.getElementById('historique-tbody');
   if(!historique.length){tbody.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--gray);">Aucun envoi pour l\'instant</td></tr>';return;}
-  tbody.innerHTML=historique.map(h=>`<tr><td style="font-size:12px;">${new Date(h.created_at).toLocaleDateString('fr-CA')}</td><td><span style="font-size:11px;background:rgba(26,143,209,0.1);color:var(--blue);padding:2px 8px;border-radius:100px;">Template ${h.template}</span></td><td style="font-size:12px;">${h.sujet||'—'}</td><td style="text-align:center;color:var(--green);font-weight:600;">${h.nb_envoyes}</td><td style="text-align:center;color:var(--red);">${h.nb_erreurs||0}</td><td style="font-size:11px;">${h.envoye_par||'—'}</td></tr>`).join('');
+  tbody.innerHTML=historique.map(h=>`<tr><td style="font-size:12px;">${new Date(h.created_at).toLocaleDateString('fr-CA')}</td><td><span style="font-size:11px;background:rgba(26,143,209,0.1);color:var(--blue);padding:2px 8px;border-radius:100px;">Template ${caEsc(h.template)}</span></td><td style="font-size:12px;">${caEsc(h.sujet||'—')}</td><td style="text-align:center;color:var(--green);font-weight:600;">${h.nb_envoyes}</td><td style="text-align:center;color:var(--red);">${h.nb_erreurs||0}</td><td style="font-size:11px;">${caEsc(h.envoye_par||'—')}</td></tr>`).join('');
 }
 
 // Vérifier token toutes les 5 minutes
@@ -4411,14 +4411,14 @@ async function statsCharger(){
       :'<div style="font-size:11px;color:var(--gray);">Aucun envoi sur la période</div>';
     // Dernières réponses
     document.getElementById('stats-reponses').innerHTML=(rep.dernieres&&rep.dernieres.length)?rep.dernieres.map(x=>
-      `<div style="padding:5px 0;border-bottom:1px solid var(--border);"><span style="font-family:monospace;">${x.email_expediteur}</span><br><span style="font-size:11px;">${(x.sujet||'').slice(0,50)} · ${new Date(x.recu_at).toLocaleDateString('fr-CA')}</span></div>`).join('')
+      `<div style="padding:5px 0;border-bottom:1px solid var(--border);"><span style="font-family:monospace;">${caEsc(x.email_expediteur)}</span><br><span style="font-size:11px;">${caEsc((x.sujet||'').slice(0,50))} · ${new Date(x.recu_at).toLocaleDateString('fr-CA')}</span></div>`).join('')
       :'Aucune réponse encore — elles apparaîtront ici.';
     // Par bannière
     const bs=d.bannieres||[];
     document.getElementById('stats-bannieres').innerHTML=bs.length?`<table style="width:100%;border-collapse:collapse;">
       <thead><tr style="text-align:left;color:var(--gray);font-size:11px;border-bottom:1px solid var(--border);"><th style="padding:4px;">Bannière</th><th style="padding:4px;text-align:center;">Contactés</th><th style="padding:4px;text-align:center;">Réponses</th><th style="padding:4px;text-align:center;">Taux</th></tr></thead>
       <tbody>${bs.map(b=>{const t=b.contactes?Math.round(100*b.repondus/b.contactes):0;return `<tr style="border-bottom:1px solid var(--border);">
-        <td style="padding:5px 4px;font-weight:600;">${b.banniere}</td>
+        <td style="padding:5px 4px;font-weight:600;">${caEsc(b.banniere)}</td>
         <td style="padding:5px 4px;text-align:center;">${b.contactes}</td>
         <td style="padding:5px 4px;text-align:center;">${b.repondus}</td>
         <td style="padding:5px 4px;text-align:center;color:${t>=5?'var(--green,#1E9E60)':'var(--gray)'};font-weight:600;">${t} %</td></tr>`;}).join('')}</tbody></table>`
@@ -4459,9 +4459,9 @@ function relRender(){
     </tr></thead><tbody>
     ${relDues.map(c=>`<tr style="border-bottom:1px solid var(--border);">
       <td style="padding:6px;"><input type="checkbox" ${relSel.has(c.id)?'checked':''} onchange="relToggle('${c.id}',this.checked)"></td>
-      <td style="padding:6px;font-family:monospace;">${c.email}</td>
-      <td style="padding:6px;">${c.banniere||c.agence||'—'}</td>
-      <td style="padding:6px;">${c.ville||'—'}</td>
+      <td style="padding:6px;font-family:monospace;">${caEsc(c.email)}</td>
+      <td style="padding:6px;">${caEsc(c.banniere||c.agence||'—')}</td>
+      <td style="padding:6px;">${caEsc(c.ville||'—')}</td>
       <td style="padding:6px;">il y a ${c.jours_depuis} j</td>
       <td style="padding:6px;"><span style="background:${c.template_propose===2?'rgba(26,143,209,0.1);color:var(--blue)':'rgba(255,100,50,0.1);color:#E67E22'};padding:2px 8px;border-radius:100px;font-size:11px;">Template ${c.template_propose}${c.template_propose===3?' (dernière)':''}</span></td>
       <td style="padding:6px;"><button onclick="relMarquerRepondu('${c.id}')" title="Ce courtier m'a répondu — stopper ses relances" style="background:none;border:none;cursor:pointer;font-size:14px;">💬</button></td>
@@ -4521,7 +4521,7 @@ async function epCharger(){
       <td style="padding:6px;">Template ${e.template}</td>
       <td style="padding:6px;text-align:center;">${e.nb_courtiers}</td>
       <td style="padding:6px;">${badge[e.statut]||e.statut}</td>
-      <td style="padding:6px;color:var(--gray);">${e.resultat||'—'}</td>
+      <td style="padding:6px;color:var(--gray);">${caEsc(e.resultat||'—')}</td>
       <td style="padding:6px;">${e.statut==='en_attente'?`<button class="btn-secondary" style="font-size:11px;padding:3px 10px;" onclick="epAnnuler('${e.id}')">Annuler</button>`:'—'}</td>
     </tr>`).join('')}
     </tbody></table></div>`;
@@ -4833,10 +4833,10 @@ async function chargerCorrHistorique(){
   if(!historique.length){tbody.innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--gray);">Aucun envoi</td></tr>';return;}
   tbody.innerHTML=historique.map(h=>`<tr>
     <td style="font-size:12px;">${new Date(h.created_at).toLocaleDateString('fr-CA')}</td>
-    <td>${h.sujet||'—'}</td>
+    <td>${caEsc(h.sujet||'—')}</td>
     <td style="text-align:center;color:var(--green);font-weight:600;">${h.nb_envoyes}</td>
     <td style="text-align:center;color:var(--red);">${h.nb_erreurs||0}</td>
-    <td style="font-size:11px;">${h.envoye_par||'—'}</td>
+    <td style="font-size:11px;">${caEsc(h.envoye_par||'—')}</td>
   </tr>`).join('');
 }
 
@@ -4896,7 +4896,7 @@ function corrMajComposer(){
     const c=corrContacts.find(x=>x.id===id);
     if(!c)return'';
     const nom=`${c.prenom||''} ${c.nom||''}`.trim()||c.email;
-    return `<span style="display:inline-flex;align-items:center;gap:6px;background:rgba(26,143,209,0.12);color:var(--blue);padding:4px 10px;border-radius:100px;font-size:12px;margin:2px;">${nom}<span onclick="corrRetirerDest('${id}')" style="cursor:pointer;font-size:14px;opacity:0.6;">×</span></span>`;
+    return `<span style="display:inline-flex;align-items:center;gap:6px;background:rgba(26,143,209,0.12);color:var(--blue);padding:4px 10px;border-radius:100px;font-size:12px;margin:2px;">${caEsc(nom)}<span onclick="corrRetirerDest('${id}')" style="cursor:pointer;font-size:14px;opacity:0.6;">×</span></span>`;
   }).join('');
   const count=corrSelectionnes.size;
   document.getElementById('corr-count-label').textContent=`${count} destinataire(s)`;
@@ -4966,7 +4966,7 @@ function corrSearchContact(){
   const ql=q.toLowerCase();
   const res=document.getElementById('corr-contact-results');
   if(!q){res.style.display='none';return;}
-  const matches=corrContacts.filter(c=>`${c.prenom||''} ${c.nom||''} ${c.email}`.toLowerCase().includes(ql)).slice(0,8);
+  const matches=corrContacts.filter(c=>`${c.prenom||''} ${c.nom||''} ${caEsc(c.email)}`.toLowerCase().includes(ql)).slice(0,8);
   const EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   const isEmail=EMAIL_RE.test(q);
   const emailExiste=corrContacts.find(c=>c.email.toLowerCase()===ql);
@@ -4975,14 +4975,14 @@ function corrSearchContact(){
     const sel=corrSelectionnes.has(c.id);
     return `<div style="padding:9px 14px;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border);" onmousedown="corrToggleDest('${c.id}')">
       <span style="font-size:16px;">${sel?'✅':'⬜'}</span>
-      <span><strong>${nom}</strong> <span style="color:var(--gray);font-size:11px;">${c.email}</span></span>
+      <span><strong>${caEsc(nom)}</strong> <span style="color:var(--gray);font-size:11px;">${caEsc(c.email)}</span></span>
     </div>`;
   }).join('');
   // Ajouter option "Envoyer à ce courriel" si c'est un email valide non existant
   if(isEmail&&!emailExiste){
-    html+=`<div style="padding:10px 14px;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:10px;background:rgba(26,143,209,0.06);border-top:1px solid var(--border);" onmousedown="corrAjouterEmailLibre('${q}')">
+    html+=`<div style="padding:10px 14px;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:10px;background:rgba(26,143,209,0.06);border-top:1px solid var(--border);" data-mail="${caEsc(q)}" onmousedown="corrAjouterEmailLibre(this.dataset.mail)">
       <span style="font-size:16px;">➕</span>
-      <span style="color:var(--blue);font-weight:500;">Envoyer à <strong>${q}</strong></span>
+      <span style="color:var(--blue);font-weight:500;">Envoyer à <strong>${caEsc(q)}</strong></span>
       <span style="font-size:11px;color:var(--gray);margin-left:auto;">Appuyer Entrée ou cliquer</span>
     </div>`;
   }
@@ -5235,7 +5235,7 @@ function peuplerHubVilles(){
   const sel=document.getElementById('hub-filter-ville');
   const villes=[...new Set(hubContacts.map(c=>c.ville).filter(Boolean))].sort();
   const val=sel.value;
-  sel.innerHTML='<option value="">Toutes villes</option>'+villes.map(v=>`<option value="${v}">${v}</option>`).join('');
+  sel.innerHTML='<option value="">Toutes villes</option>'+villes.map(v=>`<option value="${caEsc(v)}">${caEsc(v)}</option>`).join('');
   if(val)sel.value=val;
 }
 
@@ -5426,9 +5426,9 @@ function renderCorrTemplates(){
     <div style="background:white;border:1px solid var(--border);border-radius:14px;padding:18px 20px;position:relative;overflow:hidden;">
       <div style="position:absolute;top:0;left:0;right:0;height:3px;background:${catColors[t.categorie]||'var(--gray)'}"></div>
       <div style="font-size:10px;text-transform:uppercase;letter-spacing:1px;color:${catColors[t.categorie]||'var(--gray)'};margin-bottom:8px;">${catLabels[t.categorie]||t.categorie}</div>
-      <div style="font-size:14px;font-weight:600;color:var(--navy);margin-bottom:6px;">${t.nom}</div>
-      <div style="font-size:12px;color:var(--gray);margin-bottom:12px;">${t.sujet||'(aucun objet)'}</div>
-      <div style="font-size:11px;color:var(--gray);background:var(--offwhite);border-radius:6px;padding:8px 10px;max-height:60px;overflow:hidden;margin-bottom:14px;white-space:pre-wrap;">${(t.contenu_texte||'').slice(0,120)}${t.contenu_texte?.length>120?'...':''}</div>
+      <div style="font-size:14px;font-weight:600;color:var(--navy);margin-bottom:6px;">${caEsc(t.nom)}</div>
+      <div style="font-size:12px;color:var(--gray);margin-bottom:12px;">${caEsc(t.sujet||'(aucun objet)')}</div>
+      <div style="font-size:11px;color:var(--gray);background:var(--offwhite);border-radius:6px;padding:8px 10px;max-height:60px;overflow:hidden;margin-bottom:14px;white-space:pre-wrap;">${caEsc((t.contenu_texte||'').slice(0,120))}${t.contenu_texte?.length>120?'...':''}</div>
       <div style="display:flex;gap:6px;">
         <button class="btn-primary" style="padding:6px 12px;font-size:11px;" onclick="corrUtiliserTemplate('${t.id}')">Utiliser</button>
         <button class="btn-secondary" style="padding:6px 12px;font-size:11px;" onclick="ouvrirEditionTemplate('${t.id}')">✏️</button>
