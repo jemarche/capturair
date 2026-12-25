@@ -181,6 +181,17 @@
     .doublon-bar{background:rgba(231,76,60,0.08);border:1px solid rgba(231,76,60,0.3);border-radius:10px;padding:12px 16px;font-size:13px;color:var(--red);display:none;margin-bottom:12px}
     .doublon-bar.visible{display:flex;align-items:center;gap:8px}
     /* MODALS */
+    .tiroir{background:white;border:1px solid var(--border);border-radius:14px;margin-bottom:14px}
+    .tiroir>summary{list-style:none;cursor:pointer;padding:16px 20px;font-family:'Syne',sans-serif;font-size:16px;font-weight:700;color:var(--navy);display:flex;align-items:center;gap:10px}
+    .tiroir>summary::-webkit-details-marker{display:none}.tiroir>summary::before{content:'▸';width:14px;color:var(--gray)}.tiroir[open]>summary::before{content:'▾'}
+    .tiroir>summary:focus-visible{outline:3px solid var(--blue);outline-offset:-3px;border-radius:14px}
+    .ti-nb{font:500 13px 'DM Sans',sans-serif;color:var(--gray)}.ti-corps{padding:4px 20px 20px}
+    .pg{display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:13px;color:var(--gray);margin:10px 0}.pg select{border:1px solid var(--border);border-radius:8px;padding:6px 8px;font:inherit;background:white}
+    .pg-nav button{border:1px solid var(--border);background:white;border-radius:8px;width:32px;height:32px;font-size:16px;cursor:pointer}.pg button:disabled{opacity:.35;cursor:default}
+    .su-selection{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:13px;margin-bottom:4px}.su-selection .pg{margin:0 0 0 auto}
+    .su-barre,.su-resume{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+    .su-resume button{border:1px solid var(--border);background:white;border-radius:100px;padding:8px 14px;font:inherit;font-size:13px;color:var(--navy);cursor:pointer}.su-resume button[aria-pressed=true]{background:var(--navy);color:white}
+    .su-table{font-size:12px}.su-table td{font-size:12px;overflow-wrap:anywhere}.su-table td:first-child{white-space:nowrap}.su-mini{padding:5px 10px;font-size:11px;white-space:nowrap}
     .cf-barre,#cf-listes{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.cf-barre{margin-bottom:20px}
     .cf-segment{display:flex;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:white}
     .cf-segment button{border:0;background:none;padding:10px 14px;font:inherit;font-size:13px;color:var(--navy);cursor:pointer}
@@ -877,6 +888,7 @@
 
     <!-- COURTIERS -->
     <div class="page" id="page-courtiers">
+      <details class="tiroir" data-tiroir="courtiers" open><summary>👥 Courtiers <span class="ti-nb" id="ti-courtiers"></span></summary><div class="ti-corps">
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
           <button class="btn-primary" onclick="openModalImportCourtiers()">📥 Importer Excel</button>
@@ -884,13 +896,11 @@
           <button class="btn-secondary" id="btn-menage" onclick="document.getElementById('menage-fichier').click()">🧹 Appliquer le ménage</button>
           <input type="file" id="menage-fichier" accept=".xlsx" style="display:none;" onchange="appliquerMenage(this)">
           <button class="btn-secondary" onclick="openModalNouveauCourtier()">+ Ajouter</button>
-          <button class="btn-secondary" onclick="toutSelectionnerCourtiers()">☑️ Tout sélectionner</button>
-          <button class="btn-secondary" onclick="toutDeselectionnerCourtiers()">□ Désélectionner</button>
           <button class="btn-danger" onclick="supprimerCourtiersSelectionnes()">🗑️ Supprimer sélection</button>
           <input type="text" class="search-input" id="search-courtiers" placeholder="🔍 Rechercher..." oninput="filtrerCourtiers()" style="width:220px;">
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <span id="courtiers-selection-count" style="font-size:13px;color:var(--gray);align-self:center;">0 sélectionné(s)</span>
+          
           <button class="btn-primary" onclick="vxOuvrir()" style="background:var(--navy);">🎉 Vœux 2027</button>
           <button class="btn-primary" onclick="ouvrirEnvoiMassif(1)" style="background:#1A8FD1;">📧 Template 1</button>
           <button class="btn-primary" onclick="ouvrirEnvoiMassif(2)" style="background:#1ABC9C;">📧 Template 2</button>
@@ -912,27 +922,55 @@
         <div class="stat-card" role="button" tabindex="0" title="Afficher ces courtiers" style="cursor:pointer;" onclick="cfCarte('Intéressé')" onkeydown="if(event.key==='Enter')this.click()"><div class="stat-icon">⭐</div><div class="stat-value" id="stat-c-interesses">—</div><div class="stat-label">Intéressés</div></div>
         <div class="stat-card" role="button" tabindex="0" title="Afficher ces courtiers" style="cursor:pointer;" onclick="cfCarte('Client')" onkeydown="if(event.key==='Enter')this.click()"><div class="stat-icon">🏆</div><div class="stat-value" id="stat-c-clients">—</div><div class="stat-label">Clients</div></div>
       </div>
+      <div class="su-selection">
+        <strong id="courtiers-selection-count" role="status">0 sélectionné</strong>
+        <button type="button" class="btn-secondary" id="btn-tout-filtre" onclick="toutSelectionnerCourtiers()">☑️ Sélectionner les filtrés</button>
+        <button type="button" class="btn-secondary" onclick="toutDeselectionnerCourtiers()">□ Tout désélectionner</button>
+        <div class="pg" data-pg="courtiers"></div>
+      </div>
       <div class="table-wrap">
         <table class="data-table">
           <thead>
             <tr>
-              <th><input type="checkbox" id="check-all-courtiers" onchange="toggleTousCourtiers(this)"></th>
+              <th><input type="checkbox" id="check-all-courtiers" aria-label="Sélectionner la page" title="Sélectionner la page" onchange="toggleTousCourtiers(this)"></th>
               <th><button type="button" class="cf-tri" data-cf-tri="nom" onclick="cfTrier('nom')">Prénom / Nom <i>↕</i></button></th><th><button type="button" class="cf-tri" data-cf-tri="email" onclick="cfTrier('email')">Courriel <i>↕</i></button></th><th><button type="button" class="cf-tri" data-cf-tri="banniere" onclick="cfTrier('banniere')">Agence / Bannière <i>↕</i></button></th><th><button type="button" class="cf-tri" data-cf-tri="ville" onclick="cfTrier('ville')">Ville <i>↕</i></button></th>
-              <th>Type</th><th>Statut</th><th><button type="button" class="cf-tri" data-cf-tri="envois" onclick="cfTrier('envois')">Envois <i>↕</i></button></th><th><button type="button" class="cf-tri" data-cf-tri="date" onclick="cfTrier('date')">Dernier envoi <i>↕</i></button></th><th>Actions</th>
+              <th>Type</th><th>Statut</th><th><button type="button" class="cf-tri" data-cf-tri="envois" onclick="cfTrier('envois')">Envois <i>↕</i></button></th><th><button type="button" class="cf-tri" data-cf-tri="date" onclick="cfTrier('date')">Dernier envoi <i>↕</i></button></th><th>Livraison</th><th>Actions</th>
             </tr>
           </thead>
           <tbody id="courtiers-tbody"></tbody>
         </table>
       </div>
-      <div style="margin-top:28px;">
-        <div style="font-family:'Syne',sans-serif;font-size:16px;font-weight:700;color:var(--navy);margin-bottom:14px;">📊 Historique des envois</div>
+      <div class="pg" data-pg="courtiers"></div>
+      </div></details>
+      <details class="tiroir" data-tiroir="suivi"><summary>📬 Suivi des envois <span class="ti-nb" id="ti-suivi"></span></summary><div class="ti-corps">
+        <div class="su-barre">
+          <input type="text" class="search-input" id="su-cherche" placeholder="🔍 Adresse ou objet…" aria-label="Chercher un envoi" oninput="suFiltrer()">
+          <select class="filter-select" id="su-type" aria-label="Type d’envoi" onchange="suFiltrer()"><option value="">Tous les types</option></select>
+          <select class="filter-select" id="su-periode" aria-label="Période" onchange="suFiltrer()"><option value="">Toutes les dates</option><option value="0">Aujourd’hui</option><option value="7">7 derniers jours</option><option value="30">30 derniers jours</option></select>
+          <button type="button" class="btn-secondary" onclick="suActualiser(this)">🔄 Actualiser</button><button type="button" class="btn-secondary" onclick="suExporter()">📤 Excel</button>
+        </div>
+        <div class="su-resume" id="su-resume" role="group" aria-label="Filtrer par statut"></div>
+        <div class="pg" data-pg="suivi"></div>
+        <div class="table-wrap"><table class="data-table su-table"><thead><tr><th>Envoyé le</th><th>Adresse</th><th>Objet</th><th>Type</th><th>Statut</th><th>Livré le</th><th>Ouvert (indice)</th><th>Preuve</th></tr></thead><tbody id="su-tbody"></tbody></table></div>
+      </div></details>
+      <details class="tiroir" data-tiroir="actions"><summary>⚠️ Actions automatiques <span class="ti-nb" id="ti-actions"></span></summary><div class="ti-corps">
+        <div class="pg" data-pg="actions"></div>
+        <div class="table-wrap"><table class="data-table su-table"><thead><tr><th>Date</th><th>Adresse</th><th>Action</th><th>Raison</th><th></th></tr></thead><tbody id="su-actions-tbody"></tbody></table></div>
+      </div></details>
+      <details class="tiroir" data-tiroir="consultations"><summary>📄 Factures et soumissions ouvertes <span class="ti-nb" id="ti-consultations"></span></summary><div class="ti-corps">
+        <p style="font-size:13px;color:var(--gray);margin-bottom:10px;">Quand le lien du document est ouvert. Un logiciel de sécurité peut parfois l’ouvrir avant le client.</p>
+        <div class="pg" data-pg="consultations"></div>
+        <div class="table-wrap"><table class="data-table su-table"><thead><tr><th>Numéro</th><th>Document</th><th>Première ouverture</th><th>Dernière ouverture</th><th>Nombre</th></tr></thead><tbody id="su-consult-tbody"></tbody></table></div>
+      </div></details>
+      <details class="tiroir" data-tiroir="historique"><summary>📊 Historique par lot <span class="ti-nb" id="ti-historique"></span></summary><div class="ti-corps">
+        <div class="pg" data-pg="historique"></div>
         <div class="table-wrap">
           <table class="data-table">
             <thead><tr><th>Date</th><th>Template</th><th>Sujet</th><th>Envoyés</th><th>Erreurs</th><th>Par</th></tr></thead>
             <tbody id="historique-tbody"></tbody>
           </table>
         </div>
-      </div>
+      </div></details>
     </div>
 
     <!-- UTILISATEURS -->
@@ -2940,9 +2978,9 @@ async function sauverSoumissionManuel(silencieux=false){
 
   if(!silencieux)showNotif('✅ Soumission sauvegardée — Projet créé/mis à jour','success');
 }
-function apercuSoumission(){if(!currentSoumission){showNotif("⚠️ Créez d'abord la soumission","warning");return;}window.open(`${API}/api/crm/soumissions/${currentSoumission.id}/apercu`,'_blank');}
-async function apercuFacture(){if(!currentFacture)return;const tab=window.open('about:blank','_blank');if(!tab)return;if(!currentFacture.finalisee&&!(await sauverFactureManuel(true))){tab.close();return;}tab.location=API+'/api/crm/factures/'+currentFacture.id+'/apercu';}
-async function imprimerPDF(t){if(t==='soumission'){const w=window.open(API+'/api/crm/soumissions/'+currentSoumission?.id+'/apercu','_blank');if(w)w.onload=()=>w.print();return;}const tab=window.open('about:blank','_blank');if(!tab)return;if(!currentFacture?.id||(!currentFacture.finalisee&&!(await sauverFactureManuel(true)))){tab.close();return;}tab.location=API+'/api/crm/factures/'+currentFacture.id+'/apercu';tab.onload=()=>{try{tab.print();}catch(e){}};}
+function apercuSoumission(){if(!currentSoumission){showNotif("⚠️ Créez d'abord la soumission","warning");return;}window.open(`${API}/api/crm/soumissions/${currentSoumission.id}/apercu?interne=1`,'_blank');}
+async function apercuFacture(){if(!currentFacture)return;const tab=window.open('about:blank','_blank');if(!tab)return;if(!currentFacture.finalisee&&!(await sauverFactureManuel(true))){tab.close();return;}tab.location=API+'/api/crm/factures/'+currentFacture.id+'/apercu?interne=1';}
+async function imprimerPDF(t){if(t==='soumission'){const w=window.open(API+'/api/crm/soumissions/'+currentSoumission?.id+'/apercu?interne=1','_blank');if(w)w.onload=()=>w.print();return;}const tab=window.open('about:blank','_blank');if(!tab)return;if(!currentFacture?.id||(!currentFacture.finalisee&&!(await sauverFactureManuel(true)))){tab.close();return;}tab.location=API+'/api/crm/factures/'+currentFacture.id+'/apercu?interne=1';tab.onload=()=>{try{tab.print();}catch(e){}};}
 async function genererStripe(){
   if(!currentSoumission)return;
   const m=parseFloat(document.getElementById('soum-acompte').value)||0;
@@ -3431,13 +3469,15 @@ function ouvrirWhatsAppRappel(){
 }
 
 // ══ COURTIERS ══════════════════════════════════════════════════════════
-let courtiers=[], courtiersSelectionnes=new Set(), courtiersAffiches=[];
+let courtiers=[], courtiersSelectionnes=new Set(), courtiersAffiches=[], courtiersPage=[];
 
 async function chargerCourtiers(){
   const d=await apiGet('/api/crm/courtiers');
   courtiers=d.courtiers||[];
+  document.getElementById('ti-courtiers').textContent=courtiers.length;
+  await suCharger();
   cfPreparer();filtrerCourtiers();
-  renderHistoriqueCourtiers();
+  chargerHistoriqueCourtiers();
   updateStatsCourtiers();
 }
 function updateStatsCourtiers(){
@@ -3449,14 +3489,15 @@ function updateStatsCourtiers(){
 }
 function renderCourtiers(data){
   const list=data||courtiers;courtiersAffiches=list;
-  document.getElementById('check-all-courtiers').checked=list.length>0&&list.every(c=>courtiersSelectionnes.has(c.id));
+  courtiersPage=pgDecouper('courtiers',list);
   const tbody=document.getElementById('courtiers-tbody');
-  if(!list.length){tbody.innerHTML=`<tr><td colspan="10"><div class="empty-state"><div class="empty-state-icon">🏢</div><div>${courtiers.length?'Aucun courtier ne correspond à ces filtres':'Aucun courtier — importez votre liste Excel'}</div></div></td></tr>`;majCompteCourtiers();return;}
-  tbody.innerHTML=list.map(c=>{
+  if(!list.length){tbody.innerHTML=`<tr><td colspan="11"><div class="empty-state"><div class="empty-state-icon">🏢</div><div>${courtiers.length?'Aucun courtier ne correspond à ces filtres':'Aucun courtier — importez votre liste Excel'}</div></div></td></tr>`;majCompteCourtiers();return;}
+  tbody.innerHTML=courtiersPage.map(c=>{
+    const su=suCourtier(c);
     const sel=courtiersSelectionnes.has(c.id);
     const doublon=c.doublon?'background:rgba(231,76,60,0.08);':'';
     const statutColor={'Actif':'var(--green)','Inactif':'var(--gray)','Désabonné':'var(--red)','Intéressé':'var(--orange)','Client':'var(--blue)'};
-    return `<tr style="${doublon}"><td><input type="checkbox" ${sel?'checked':''} onchange="toggleCourtier('${c.id}',this)"></td><td><strong>${caEsc(c.prenom||'')} ${caEsc(c.nom||'')}</strong>${c.doublon?'<br><span style="font-size:10px;color:var(--red);">⚠️ Doublon</span>':''}</td><td style="font-size:12px;">${caEsc(c.email)}</td><td style="font-size:12px;">${caEsc(c.agence||'—')}${c.banniere&&c.banniere!==c.agence?`<br><span style="color:var(--blue);font-size:10px;">${caEsc(c.banniere)}</span>`:''}</td><td style="font-size:12px;">${caEsc(c.ville||'—')}</td><td style="font-size:11px;">${caEsc(c.type_contact||'—')}</td><td><span style="color:${statutColor[c.statut]||'var(--gray)'};font-size:12px;font-weight:600;">${caEsc(c.statut||'Actif')}</span></td><td style="text-align:center;font-size:13px;">${c.nb_envois||0}</td><td style="font-size:11px;">${cfDernierEnvoi(c)}</td><td><button class="btn-secondary" style="padding:4px 8px;font-size:11px;" onclick="ouvrirEditionCourtier('${c.id}')">✏️</button> <button class="btn-danger" style="padding:4px 8px;font-size:11px;" onclick="supprimerCourtier('${c.id}')">🗑️</button></td></tr>`;
+    return `<tr style="${doublon}"><td><input type="checkbox" ${sel?'checked':''} onchange="toggleCourtier('${c.id}',this)"></td><td><strong>${caEsc(c.prenom||'')} ${caEsc(c.nom||'')}</strong>${c.doublon?'<br><span style="font-size:10px;color:var(--red);">⚠️ Doublon</span>':''}</td><td style="font-size:12px;">${caEsc(c.email)}</td><td style="font-size:12px;">${caEsc(c.agence||'—')}${c.banniere&&c.banniere!==c.agence?`<br><span style="color:var(--blue);font-size:10px;">${caEsc(c.banniere)}</span>`:''}</td><td style="font-size:12px;">${caEsc(c.ville||'—')}</td><td style="font-size:11px;">${caEsc(c.type_contact||'—')}</td><td><span style="color:${statutColor[c.statut]||'var(--gray)'};font-size:12px;font-weight:600;">${caEsc(c.statut||'Actif')}</span></td><td style="text-align:center;font-size:13px;">${c.nb_envois||0}</td><td style="font-size:11px;">${cfDernierEnvoi(c)}</td><td style="font-size:11px;">${su?`${suBadge(su.statut)}<br><span style="color:var(--gray);">${caEsc(su.type)}${su.ouvert_at?' · 👁️':''}</span>`:'—'}</td><td><button class="btn-secondary" style="padding:4px 8px;font-size:11px;" onclick="ouvrirEditionCourtier('${c.id}')">✏️</button> <button class="btn-danger" style="padding:4px 8px;font-size:11px;" onclick="supprimerCourtier('${c.id}')">🗑️</button></td></tr>`;
   }).join('');
   majCompteCourtiers();
 }
@@ -3627,11 +3668,100 @@ async function vxEnvoyer(){
   if(document.getElementById('modal-voeux').classList.contains('active')&&courtiersSelectionnes.size)await vxOuvrir();else{vxFile=[];const i=document.getElementById('vx-nombre');i.max=0;i.value=0;document.getElementById('vx-resume').textContent='Sélection terminée.';vxMaj();}
   etat.textContent=`${arret?'⚠️ Interrompu : '+arret+'. ':'✅ Terminé. '}${b.ok} envoyé(s)${b.ignore?`, ${b.ignore} ignoré(s)`:''}${b.erreur?`, ${b.erreur} échec(s)`:''}.${doutes.length?` À vérifier dans Resend : ${doutes.join(', ')}.`:''}`;
 }
+// ── TIROIRS ET PAGES ──
+const tiMem=(k,v)=>{try{if(v===undefined)return localStorage.getItem('crm_'+k);localStorage.setItem('crm_'+k,v);}catch{return null;}};
+const PG_TAILLES=['10','20','50','100','tous'];
+const pgEtat={};
+function pgLire(nom){return pgEtat[nom]??={page:1,taille:PG_TAILLES.includes(tiMem('pg_'+nom))?tiMem('pg_'+nom):'20'};}
+// Découpe la liste, corrige la page si elle n'existe plus et dessine la barre.
+function pgDecouper(nom,liste){
+  const e=pgLire(nom),n=e.taille==='tous'?Math.max(1,liste.length):Number(e.taille),pages=Math.max(1,Math.ceil(liste.length/n));
+  e.page=Math.min(Math.max(1,e.page),pages);const d=(e.page-1)*n,vue=liste.slice(d,d+n);
+  document.querySelectorAll(`[data-pg="${nom}"]`).forEach(z=>{z.innerHTML=`<label>Afficher <select onchange="pgTaille('${nom}',this.value)" aria-label="Lignes par page">${PG_TAILLES.map(t=>`<option value="${t}" ${t===e.taille?'selected':''}>${t==='tous'?'Tous':t}</option>`).join('')}</select></label>
+    <span>${liste.length?`${d+1} à ${d+vue.length} sur ${liste.length}`:'0 résultat'}</span>
+    <span class="pg-nav"><button type="button" aria-label="Page précédente" ${e.page<=1?'disabled':''} onclick="pgAller('${nom}',-1)">‹</button> ${e.page} / ${pages} <button type="button" aria-label="Page suivante" ${e.page>=pages?'disabled':''} onclick="pgAller('${nom}',1)">›</button></span>`;});
+  return vue;
+}
+const PG_RENDU={courtiers:()=>renderCourtiers(courtiersAffiches),suivi:()=>suRendre(),actions:()=>suActions(),consultations:()=>suConsultations(),historique:()=>renderHistoriqueCourtiers()};
+function pgTaille(nom,v){const e=pgLire(nom);e.taille=v;e.page=1;tiMem('pg_'+nom,v);PG_RENDU[nom]();}
+function pgAller(nom,x){pgLire(nom).page+=x;PG_RENDU[nom]();}
+document.querySelectorAll('details.tiroir').forEach(d=>{
+  const m=tiMem('tiroir_'+d.dataset.tiroir);if(m)d.open=m==='1';
+  d.addEventListener('toggle',()=>tiMem('tiroir_'+d.dataset.tiroir,d.open?'1':'0'));
+});
+
+// ── SUIVI DES ENVOIS ──
+const SU_STATUTS={accepte:['📤 Accepté','var(--gray)'],retarde:['⏳ Retardé','var(--orange)'],livre:['✅ Livré','var(--green)'],echec:['❌ Échec','var(--red)'],rejete:['❌ Rejeté','var(--red)'],plainte:['🚫 Plainte','var(--red)']};
+let suDonnees={envois:[],actions:[],consultations:[],branche:null},suParEmail=new Map(),suStatut='';
+const suHeure=v=>{const d=new Date(v||'');if(isNaN(d))return '—';const z=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`;};
+const suBadge=s=>{const [t,c]=SU_STATUTS[s]||[s||'—','var(--gray)'];return `<span style="color:${c};font-weight:600;white-space:nowrap;">${caEsc(t)}</span>`;};
+async function suCharger(){
+  const d=await apiGet('/api/crm/suivi').catch(()=>({}));
+  if(d?.success&&Array.isArray(d.envois))suDonnees={actions:[],consultations:[],...d};else suDonnees={envois:[],actions:[],consultations:[],branche:null};
+  suParEmail=new Map();for(const e of suDonnees.envois)if(!suParEmail.has(e.email))suParEmail.set(e.email,e);   // du plus récent au plus ancien
+  const s=document.getElementById('su-type'),v=s.value,types=[...new Set(suDonnees.envois.map(e=>e.type))].sort();
+  s.innerHTML='<option value="">Tous les types</option>'+types.map(t=>`<option>${caEsc(t)}</option>`).join('');if(types.includes(v))s.value=v;
+  suRendre();suActions();suConsultations();
+}
+async function suActualiser(b){b.disabled=true;await chargerCourtiers();b.disabled=false;}
+const suCourtier=c=>suParEmail.get(String(c.email||'').trim().toLowerCase());
+function suFiltres(sansStatut){
+  const q=triPlat(document.getElementById('su-cherche').value).trim(),t=document.getElementById('su-type').value,p=document.getElementById('su-periode').value;
+  const d=new Date();d.setHours(0,0,0,0);if(p)d.setDate(d.getDate()-Number(p));
+  return suDonnees.envois.filter(e=>(!q||triPlat(e.email+' '+e.sujet).includes(q))&&(!t||e.type===t)&&(!p||new Date(e.envoye_at)>=d)&&(sansStatut||!suStatut||(suStatut==='ouvert'?!!e.ouvert_at:suStatut==='rejete'?['rejete','echec'].includes(e.statut):suStatut==='attente'?['accepte','retarde'].includes(e.statut):e.statut===suStatut)));
+}
+function suFiltrer(){pgLire('suivi').page=1;suRendre();}
+function suChoisir(s){suStatut=suStatut===s?'':s;suFiltrer();}
+function suRendre(){
+  const base=suFiltres(true),n=f=>base.filter(f).length;
+  document.getElementById('su-resume').innerHTML=[['','Tous',base.length],['livre','✅ Livrés',n(e=>e.statut==='livre')],['attente','📤 En attente',n(e=>['accepte','retarde'].includes(e.statut))],['rejete','❌ Rejetés',n(e=>['rejete','echec'].includes(e.statut))],['plainte','🚫 Plaintes',n(e=>e.statut==='plainte')],['ouvert','👁️ Ouverts (indice)',n(e=>e.ouvert_at)]]
+    .map(([k,t,x])=>`<button type="button" aria-pressed="${suStatut===k}" onclick="${k?`suChoisir('${k}')`:"suStatut='';suFiltrer()"}">${t} <b>${x}</b></button>`).join('');
+  document.getElementById('ti-suivi').textContent=suDonnees.envois.length||'';
+  const liste=suFiltres(),tb=document.getElementById('su-tbody'),vue=pgDecouper('suivi',liste);
+  tb.innerHTML=vue.length?vue.map(e=>`<tr><td>${suHeure(e.envoye_at)}</td><td>${caEsc(e.email)}</td><td>${caEsc(e.sujet||'—')}</td><td style="white-space:nowrap;">${caEsc(e.type)}</td><td>${suBadge(e.statut)}${e.detail?`<br><span style="color:var(--gray);">${caEsc(e.detail.slice(0,140))}</span>`:''}</td><td>${e.livre_at?suHeure(e.livre_at):'—'}</td><td>${e.ouvert_at?`${suHeure(e.ouvert_at)}<br><span style="color:var(--gray);">${Number(e.nb_ouvertures)||1} fois</span>`:'—'}</td><td><button type="button" class="btn-secondary su-mini" data-id="${caEsc(e.resend_id)}" data-mail="${caEsc(e.email)}" onclick="suPreuve(this)">📄 Preuve</button></td></tr>`).join('')
+    :`<tr><td colspan="8" style="text-align:center;padding:26px;color:var(--gray);">${suDonnees.envois.length?'Aucun envoi ne correspond à ces filtres.':suDonnees.branche===null?'Le serveur n’a pas encore le suivi des envois.':suDonnees.branche?'Aucune nouvelle reçue de Resend pour l’instant.':'Il reste à brancher Resend : la clé RESEND_WEBHOOK_SECRET manque dans Cloudflare.'}</td></tr>`;
+}
+function suActions(){
+  const l=suDonnees.actions;document.getElementById('ti-actions').textContent=l.filter(a=>!a.annule_at).length||'';
+  const vue=pgDecouper('actions',l);
+  document.getElementById('su-actions-tbody').innerHTML=vue.length?vue.map(a=>`<tr><td>${suHeure(a.created_at)}</td><td>${caEsc(a.email)}</td><td>${a.action==='inactif'?'Passé en « Inactif »':'Passé en « Désabonné »'}</td><td>${caEsc(a.raison)}</td><td>${a.annule_at?`Annulé le ${suHeure(a.annule_at)}`:a.action==='inactif'?`<button type="button" class="btn-secondary su-mini" data-id="${caEsc(a.id)}" onclick="suAnnuler(this)">↩️ Annuler</button>`:'Définitif'}</td></tr>`).join(''):'<tr><td colspan="5" style="text-align:center;padding:26px;color:var(--gray);">Aucune action automatique.</td></tr>';
+}
+function suConsultations(){
+  const l=suDonnees.consultations;document.getElementById('ti-consultations').textContent=l.length||'';
+  const vue=pgDecouper('consultations',l);
+  document.getElementById('su-consult-tbody').innerHTML=vue.length?vue.map(c=>`<tr><td><strong>${caEsc(c.numero||'—')}</strong></td><td>${caEsc(c.type)}</td><td>${suHeure(c.premiere_at)}</td><td>${suHeure(c.derniere_at)}</td><td>${Number(c.nb)||1}</td></tr>`).join(''):'<tr><td colspan="5" style="text-align:center;padding:26px;color:var(--gray);">Aucun document ouvert depuis l’installation du suivi.</td></tr>';
+}
+async function suAnnuler(b){
+  if(!confirm('Remettre ce courtier dans son état d’avant ? S’il est encore rejeté, il repassera en « Inactif ».'))return;
+  b.disabled=true;const d=await apiPost(`/api/crm/suivi/actions/${b.dataset.id}/annuler`,{}).catch(()=>({}));
+  showNotif(d?.success?'✅ Action annulée':'❌ '+(d?.error||'Annulation non confirmée'),d?.success?'success':'error');await chargerCourtiers();
+}
+function suExporter(){
+  const l=suFiltres();if(!l.length){showNotif('Aucun envoi à exporter','warning');return;}
+  const ws=XLSX.utils.aoa_to_sheet([['Envoyé le','Adresse','Objet','Type','Statut','Détail','Livré le','Ouvert le (indice)','Identifiant Resend'],...l.map(e=>[suHeure(e.envoye_at),e.email,e.sujet,e.type,(SU_STATUTS[e.statut]||[e.statut])[0].replace(/^\S+ /,''),e.detail||'',e.livre_at?suHeure(e.livre_at):'',e.ouvert_at?suHeure(e.ouvert_at):'',e.resend_id])]);
+  ws['!cols']=[20,34,50,12,12,40,20,20,38].map(wch=>({wch}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Suivi');XLSX.writeFile(wb,`CapturAir_Suivi_${caJour()}.xlsx`);
+}
+const SU_EV={'email.sent':'Accepté par le service d’envoi','email.delivery_delayed':'Livraison retardée','email.delivered':'Livré au serveur de courriel du destinataire','email.bounced':'Rejeté','email.suppressed':'Bloqué (rejet ou plainte antérieurs)','email.failed':'Échec','email.complained':'Marqué comme indésirable','email.opened':'Ouverture détectée (indice, non fiable)'};
+async function suPreuve(b){
+  const w=window.open('','_blank');if(!w){showNotif('⚠️ Autorisez les fenêtres pour voir la preuve','warning');return;}
+  w.document.write('<p style="font:16px Arial;padding:30px;">Préparation de la preuve…</p>');
+  const d=await apiGet(`/api/crm/suivi/${encodeURIComponent(b.dataset.id)}/preuve?email=${encodeURIComponent(b.dataset.mail)}`).catch(()=>({}));
+  if(!d?.success){w.close();showNotif('❌ '+(d?.error||'Preuve impossible à charger'),'error');return;}
+  const e=d.envoi,h=v=>{const x=new Date(v||'');return isNaN(x)?'—':x.toLocaleString('fr-CA',{dateStyle:'long',timeStyle:'medium',timeZone:'America/Toronto',hour12:false})+' (heure du Québec)';};
+  const li=(a,x)=>`<tr><th>${a}</th><td>${caEsc(x||'—')}</td></tr>`;
+  w.document.open();w.document.write(`<!doctype html><html lang="fr-CA"><head><meta charset="utf-8"><title>Preuve d’envoi ${caEsc(e.email)}</title><style>body{font:14px/1.55 Arial,sans-serif;color:#112;max-width:760px;margin:32px auto;padding:0 24px}h1{font-size:23px;margin:0 0 4px}h2{font-size:16px;margin:26px 0 8px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 9px;border-bottom:1px solid #ccd;vertical-align:top;overflow-wrap:anywhere}th{width:190px}small{color:#556}iframe{width:100%;border:1px solid #ccd;height:900px}button{padding:10px 18px;font-size:14px}@media print{button{display:none}body{margin:0}.contenu{break-before:page}}</style></head><body>
+<h1>Preuve d’envoi d’un courriel</h1><small>CapturAir · produite le ${caEsc(h(new Date()))}</small><p><button onclick="print()">Imprimer ou enregistrer en PDF</button></p>
+<table>${li('Expéditeur',e.expediteur)}${li('Destinataire',e.email)}${li('Objet',e.sujet)}${li('Envoyé le',h(e.envoye_at))}${li('Livré le',e.livre_at?h(e.livre_at):'Aucune livraison confirmée')}${li('Statut actuel',(SU_STATUTS[e.statut]||[e.statut])[0])}${li('Identifiant Resend',e.resend_id)}${li('Empreinte SHA-256 du contenu',d.empreinte||'Contenu non disponible')}</table>
+<h2>Journal</h2><table>${d.evenements.map(x=>`<tr><th>${caEsc(h(x.survenu_at))}</th><td>${caEsc(SU_EV[x.type]||x.type)}${x.detail?`<br><small>${caEsc(x.detail)}</small>`:''}</td></tr>`).join('')}</table>
+<p><small>Dates fournies par Resend, le service d’envoi de CapturAir. « Livré » signifie que le serveur de courriel du destinataire a accepté le message ; cela ne prouve pas qu’il a été lu. Dans la copie ci-dessous, le lien personnel de désinscription est masqué ; l’empreinte porte sur le contenu original.</small></p>
+${d.contenu?'<div class="contenu"><h2>Contenu envoyé</h2><iframe id="c" sandbox="allow-same-origin" title="Contenu envoyé"></iframe></div>':'<p>Le contenu n’est plus disponible chez Resend.</p>'}</body></html>`);w.document.close();
+  if(d.contenu){const f=w.document.getElementById('c');f.onload=()=>{try{f.style.height=f.contentDocument.documentElement.scrollHeight+20+'px';}catch{}};f.srcdoc=d.contenu;}
+}
 // ── FILTRES DES COURTIERS ──
 // Chaque filtre garde plusieurs choix : « ou » dans un même filtre, « et » entre les filtres.
-const CF_LISTES={voeux:'🎉 Vœux 2027',envoi:'📧 Envois',periode:'📅 Dernier envoi',banniere:'🏢 Bannière',ville:'📍 Ville',statut:'🟢 Statut',type:'🏷️ Type'};
+const CF_LISTES={voeux:'🎉 Vœux 2027',envoi:'📧 Envois',periode:'📅 Dernier envoi',banniere:'🏢 Bannière',ville:'📍 Ville',statut:'🟢 Statut',type:'🏷️ Type',livraison:'📬 Livraison'};
 const cfVide=()=>Object.fromEntries(Object.keys(CF_LISTES).map(k=>[k,new Set()]));
-let cfChoix=cfVide(),cfOptions={},cfTri={cle:'',sens:1};
+let cfSignature='',cfChoix=cfVide(),cfOptions={},cfTri={cle:'',sens:1};
 const cfJours=c=>{const d=c.dernier_envoi?new Date(c.dernier_envoi):null;if(!d||isNaN(d))return null;const n=new Date();return Math.max(0,Math.round((new Date(n.getFullYear(),n.getMonth(),n.getDate())-new Date(d.getFullYear(),d.getMonth(),d.getDate()))/864e5));};
 function cfBanniere(c){
   const b=(c.banniere||'').trim();
@@ -3639,6 +3769,7 @@ function cfBanniere(c){
 }
 const caDomaine=e=>String(e||'').toLowerCase().split('@')[1]||'';
 const CF_VALEUR={
+  livraison:c=>{const e=suCourtier(c);return e?(SU_STATUTS[e.statut]||[e.statut])[0]:'Aucune nouvelle';},
   voeux:c=>vxDate(c)?'Déjà envoyés':'Pas encore envoyés',
   envoi:c=>{const n=Number(c.nb_envois)||0;return !n?'Jamais contacté':n===1?'1 envoi':n===2?'2 envois':'3 envois ou plus';},
   periode:c=>{const j=cfJours(c);return j===null?'Aucune date':j<7?'Moins de 7 jours':j<=30?'7 à 30 jours':j<=90?'31 à 90 jours':'Plus de 90 jours';},
@@ -3691,6 +3822,8 @@ function filtrerCourtiers(){
     const v=CF_TRI[cfTri.cle],vide=x=>x==='';
     liste.sort((a,b)=>{const x=v(a),y=v(b);if(vide(x)!==vide(y))return vide(x)?1:-1;return (x<y?-1:x>y?1:0)*cfTri.sens;});   // les vides toujours à la fin
   }
+  const signature=JSON.stringify([q,cfTri,Object.values(cfChoix).map(x=>[...x])]);
+  if(signature!==cfSignature){cfSignature=signature;pgLire('courtiers').page=1;}
   let actifs=0;
   document.querySelectorAll('#cf-listes details').forEach(d=>{
     const f=d.dataset.f,n=new Map();for(const c of base)if(passe(c,f))n.set(c._cf[f],(n.get(c._cf[f])||0)+1);
@@ -3706,15 +3839,18 @@ function filtrerCourtiers(){
 }
 function courtiersMasques(){const v=new Set(courtiersAffiches.map(c=>c.id));return [...courtiersSelectionnes].filter(id=>!v.has(id)).length;}
 function majCompteCourtiers(){
-  const n=courtiersSelectionnes.size,m=courtiersMasques(),el=document.getElementById('courtiers-selection-count');
-  el.textContent=`${n} sélectionné(s)${m?`, dont ${m} masqué(s) par les filtres`:''}`;el.style.color=m?'var(--orange)':'';
+  const n=courtiersSelectionnes.size,m=courtiersMasques(),t=courtiersAffiches.length,el=document.getElementById('courtiers-selection-count');
+  el.textContent=`${n} sélectionné${n>1?'s':''} sur ${t} filtré${t>1?'s':''}${m?`, dont ${m} masqué${m>1?'s':''} par les filtres`:''}`;el.style.color=m?'var(--orange)':'';
+  const b=document.getElementById('btn-tout-filtre');b.textContent=`☑️ Sélectionner les ${t} filtrés`;b.disabled=!t;
+  const p=courtiersPage.filter(c=>courtiersSelectionnes.has(c.id)).length,c=document.getElementById('check-all-courtiers');
+  c.checked=p>0&&p===courtiersPage.length;c.indeterminate=p>0&&p<courtiersPage.length;
 }
 function cfDernierEnvoi(c){
   const j=cfJours(c),v=vxDate(c)?`<br><span style="color:var(--gray);">🎉 vœux ${vxDate(c)}</span>`:'';if(j===null)return '<span style="color:var(--gray);">Jamais</span>'+v;
   return `<strong style="font-weight:600;">${new Date(c.dernier_envoi).toLocaleDateString('fr-CA')}</strong><br><span style="color:var(--gray);">${j===0?'aujourd’hui':j===1?'hier':`il y a ${j} jours`}</span>${v}`;
 }
 function toggleCourtier(id,el){if(el.checked)courtiersSelectionnes.add(id);else courtiersSelectionnes.delete(id);majCompteCourtiers();}
-function toggleTousCourtiers(el){courtiersAffiches.forEach(c=>el.checked?courtiersSelectionnes.add(c.id):courtiersSelectionnes.delete(c.id));filtrerCourtiers();}
+function toggleTousCourtiers(el){courtiersPage.forEach(c=>el.checked?courtiersSelectionnes.add(c.id):courtiersSelectionnes.delete(c.id));filtrerCourtiers();}
 function toutSelectionnerCourtiers(){courtiersAffiches.forEach(c=>courtiersSelectionnes.add(c.id));filtrerCourtiers();}
 function toutDeselectionnerCourtiers(){courtiersSelectionnes.clear();filtrerCourtiers();}
 async function supprimerCourtiersSelectionnes(){
@@ -4097,9 +4233,11 @@ let html=t?.contenu_html||'';
   btn.innerHTML='📧 Envoyer';btn.disabled=false;
 }
 
-async function renderHistoriqueCourtiers(){
-  const d=await apiGet('/api/crm/courtiers/historique');
-  const historique=d.historique||[];
+let histCourtiers=[];
+async function chargerHistoriqueCourtiers(){histCourtiers=(await apiGet('/api/crm/courtiers/historique')).historique||[];renderHistoriqueCourtiers();}
+function renderHistoriqueCourtiers(){
+  document.getElementById('ti-historique').textContent=histCourtiers.length||'';
+  const historique=pgDecouper('historique',histCourtiers);
   const tbody=document.getElementById('historique-tbody');
   if(!historique.length){tbody.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--gray);">Aucun envoi pour l\'instant</td></tr>';return;}
   tbody.innerHTML=historique.map(h=>`<tr><td style="font-size:12px;">${new Date(h.created_at).toLocaleDateString('fr-CA')}</td><td><span style="font-size:11px;background:rgba(26,143,209,0.1);color:var(--blue);padding:2px 8px;border-radius:100px;">Template ${caEsc(h.template)}</span></td><td style="font-size:12px;">${caEsc(h.sujet||'—')}</td><td style="text-align:center;color:var(--green);font-weight:600;">${h.nb_envoyes}</td><td style="text-align:center;color:var(--red);">${h.nb_erreurs||0}</td><td style="font-size:11px;">${caEsc(h.envoye_par||'—')}</td></tr>`).join('');
