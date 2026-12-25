@@ -3522,7 +3522,7 @@ async function appliquerMenage(input){
 }
 // ── VŒUX 2027 AUX COURTIERS ──
 // Chaque fiche est marquée AVANT l'envoi (champ autre_2, côté serveur) : une panne ne peut pas causer de doublon.
-const VX_MAX=35,VX_ADRESSE='133, François-Cottu, Lavaltrie (Québec) J5T 0H5',VX_DESABO=API+'/desinscription';
+const VX_MAX=35,VX_ADRESSE='Lavaltrie (Québec)',VX_DESABO=API+'/desinscription';
 const VX_RE=/Vœux 2027 envoyés le (\d{4}-\d{2}-\d{2})/;
 const vxDate=c=>(String(c.autre_2||'').match(VX_RE)||[])[1]||'';
 const vxRetirer=v=>String(v||'').split(' | ').filter(x=>x&&!VX_RE.test(x)).join(' | ');
