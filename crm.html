@@ -192,6 +192,11 @@
     .su-barre,.su-resume{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
     .su-resume button{border:1px solid var(--border);background:white;border-radius:100px;padding:8px 14px;font:inherit;font-size:13px;color:var(--navy);cursor:pointer}.su-resume button[aria-pressed=true]{background:var(--navy);color:white}
     .su-table{font-size:12px}.su-table td{font-size:12px;overflow-wrap:anywhere}.su-table td:first-child{white-space:nowrap}.su-mini{padding:5px 10px;font-size:11px;white-space:nowrap}
+    .vx-dest{border:1px solid var(--border);border-radius:10px;margin-bottom:14px;font-size:13px;overflow:hidden}
+    .vx-dest-haut{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 12px;background:var(--light,#f3f6f9);border-bottom:1px solid var(--border)}.vx-dest-haut strong{flex:1;min-width:170px}.vx-dest-haut .search-input{width:170px;padding:7px 10px}
+    #vx-liste{max-height:230px;overflow:auto}#vx-liste label{display:grid;grid-template-columns:20px minmax(0,1.3fr) minmax(0,1fr) 120px;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--border);cursor:pointer}#vx-liste label span{overflow-wrap:anywhere}#vx-liste label.non{color:var(--gray)}#vx-liste small{color:var(--gray)}
+    #vx-ignores{padding:9px 12px;color:var(--gray)}#vx-ignores summary{cursor:pointer}#vx-ignores div{max-height:120px;overflow:auto;padding-top:6px;line-height:1.7}
+    @media(max-width:600px){#vx-liste label{grid-template-columns:20px minmax(0,1fr)}#vx-liste label span:nth-of-type(n+2){grid-column:2}}
     .cf-barre,#cf-listes{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.cf-barre{margin-bottom:20px}
     .cf-segment{display:flex;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:white}
     .cf-segment button{border:0;background:none;padding:10px 14px;font:inherit;font-size:13px;color:var(--navy);cursor:pointer}
@@ -1760,11 +1765,16 @@
   <div class="modal-box" style="width:760px;max-width:94vw;">
     <div class="modal-title">🎉 Vœux de bonne année 2027</div>
     <p id="vx-resume" style="font-size:14px;line-height:1.7;margin-bottom:14px;"></p>
-    <iframe id="vx-apercu" sandbox="" title="Aperçu de la carte" style="width:100%;height:340px;border:1px solid var(--border);border-radius:10px;margin-bottom:14px;"></iframe>
+    <iframe id="vx-apercu" sandbox="" title="Aperçu de la carte" style="width:100%;height:230px;border:1px solid var(--border);border-radius:10px;margin-bottom:14px;"></iframe>
+    <div class="vx-dest">
+      <div class="vx-dest-haut"><strong id="vx-compte" role="status"></strong><input type="text" id="vx-cherche" class="search-input" placeholder="🔍 Chercher…" aria-label="Chercher un destinataire" oninput="vxListe()"><button type="button" class="btn-secondary su-mini" id="vx-rien" onclick="vxToutDecocher()">□ Tout décocher</button></div>
+      <div id="vx-liste" role="group" aria-label="Destinataires"></div>
+      <details id="vx-ignores"><summary></summary><div></div></details>
+    </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:14px;">
       <div style="flex:1;min-width:200px;"><label class="form-label" style="display:block;margin-bottom:6px;" for="vx-essai">Essai à mon adresse</label><input class="form-input" type="email" id="vx-essai"></div>
       <button class="btn-secondary" onclick="vxEssai(this)">Envoyer un essai</button>
-      <div style="width:150px;"><label class="form-label" style="display:block;margin-bottom:6px;" for="vx-nombre">Nombre à envoyer</label><input class="form-input" type="number" id="vx-nombre" oninput="vxMaj()"></div>
+      <div style="width:150px;"><label class="form-label" style="display:block;margin-bottom:6px;" for="vx-nombre">Cocher les premiers</label><input class="form-input" type="number" id="vx-nombre" oninput="vxCocherPremiers()"></div>
     </div>
     <div id="vx-verif-bloc" style="display:none;margin-bottom:14px;"><label style="font-size:13px;"><input type="checkbox" id="vx-verif" onchange="vxMaj()"> <span id="vx-verif-texte"></span></label></div>
     <p id="vx-etat" role="status" style="font-size:13px;min-height:20px;"></p>
@@ -3568,7 +3578,8 @@ const VX_RE=/Vœux 2027 envoyés le (\d{4}-\d{2}-\d{2})/;
 const vxDate=c=>(String(c.autre_2||'').match(VX_RE)||[])[1]||'';
 const vxRetirer=v=>String(v||'').split(' | ').filter(x=>x&&!VX_RE.test(x)).join(' | ');
 const vxAujourdhui=()=>courtiers.filter(c=>vxDate(c)===caJour()).length;
-let vxFile=[],vxEnCours=false,vxStop=false;
+let vxFile=[],vxCoches=new Set(),vxEcartes=new Set(),vxEnCours=false,vxStop=false;
+const vxNouveau=c=>!(Number(c.nb_envois)>0)&&Number(c.a_repondu)!==1;
 function vxBanniere(){
   for(const t of corrTemplates){
     if(!/v(œ|oe)ux/i.test(t.nom||'')&&!/2027/.test(t.sujet||''))continue;
@@ -3590,22 +3601,47 @@ async function vxOuvrir(){
   const sel=courtiers.filter(c=>courtiersSelectionnes.has(c.id));
   const deja=sel.filter(c=>vxDate(c)),exclus=sel.filter(c=>!vxDate(c)&&['Désabonné','Inactif'].includes(c.statut));
   vxFile=sel.filter(c=>!vxDate(c)&&!['Désabonné','Inactif'].includes(c.statut)).sort((a,b)=>(Number(b.a_repondu)||0)-(Number(a.a_repondu)||0)||((Number(b.nb_envois)||0)>0)-((Number(a.nb_envois)||0)>0));
-  const nouveaux=vxFile.filter(c=>!(Number(c.nb_envois)>0)&&Number(c.a_repondu)!==1).length;
   const auj=vxAujourdhui(),max=Math.min(Math.max(0,VX_MAX-auj),vxFile.length),masques=courtiersMasques();
   document.getElementById('vx-resume').innerHTML=`<strong>${vxFile.length}</strong> courtier(s) à qui souhaiter la bonne année.${deja.length?`<br>${deja.length} les ont déjà reçus : ignorés.`:''}${exclus.length?`<br>${exclus.length} désabonné(s) ou inactif(s) : ignorés.`:''}${masques?`<br><span style="color:var(--orange);">${masques} courtier(s) sélectionné(s) sont masqués par vos filtres.</span>`:''}<br>Envoyés aujourd’hui : ${auj} / ${VX_MAX}`;
   const n=document.getElementById('vx-nombre');n.max=max;n.min=max?1:0;n.value=Math.min(20,max);
-  document.getElementById('vx-verif-bloc').style.display=nouveaux?'block':'none';
-  document.getElementById('vx-verif-texte').textContent=`${nouveaux} de ces courtiers n’ont jamais été contactés. J’ai ouvert leur page : elle ne refuse pas les courriels commerciaux.`;
+  vxEcartes.clear();document.getElementById('vx-cherche').value='';
+  const ign=[...deja.map(c=>[c,'déjà reçus le '+vxDate(c)]),...exclus.map(c=>[c,c.statut])],zi=document.getElementById('vx-ignores');
+  zi.style.display=ign.length?'':'none';zi.open=false;zi.firstElementChild.textContent=`${ign.length} ignoré${ign.length>1?'s':''} : ne recevront rien`;zi.lastElementChild.innerHTML=ign.map(([c,q])=>`${caEsc(c.email)} — ${caEsc(q)}`).join('<br>');
   document.getElementById('vx-verif').checked=false;
   const mail=document.getElementById('vx-essai');if(!mail.value)mail.value=currentUser?.email||'';
   document.getElementById('vx-apercu').srcdoc=html;document.getElementById('vx-etat').textContent='';
-  document.getElementById('modal-voeux').classList.add('active');vxMaj();
+  document.getElementById('modal-voeux').classList.add('active');vxCocherPremiers();
+}
+// Ce qui est coché ici est exactement ce qui part.
+const vxPlace=()=>Math.max(0,VX_MAX-vxAujourdhui());
+const vxLot=()=>vxFile.filter(c=>vxCoches.has(c.id));
+function vxCocherPremiers(){
+  const n=Math.min(vxPlace(),Math.max(0,Math.floor(Number(document.getElementById('vx-nombre').value)||0)));
+  vxCoches=new Set(vxFile.filter(c=>!vxEcartes.has(c.id)).slice(0,n).map(c=>c.id));document.getElementById('vx-verif').checked=false;vxListe();
+}
+// Décocher ici retire aussi le courtier de la sélection : il ne reviendra pas dans le lot suivant.
+function vxCocher(el){
+  const id=el.value,c=vxFile.find(x=>String(x.id)===id);if(!c||vxEnCours)return;
+  if(el.checked){vxCoches.add(c.id);vxEcartes.delete(c.id);courtiersSelectionnes.add(c.id);if(vxNouveau(c))document.getElementById('vx-verif').checked=false;}
+  else{vxCoches.delete(c.id);vxEcartes.add(c.id);courtiersSelectionnes.delete(c.id);}
+  const z=document.getElementById('vx-liste'),y=z.scrollTop;vxListe();z.scrollTop=y;
+  [...z.querySelectorAll('input')].find(x=>x.value===id)?.focus({preventScroll:true});filtrerCourtiers();
+}
+function vxToutDecocher(){if(vxEnCours)return;vxCoches.clear();vxListe();}
+function vxListe(){
+  const q=triPlat(document.getElementById('vx-cherche').value).trim(),plein=vxCoches.size>=vxPlace();
+  const vue=vxFile.filter(c=>!q||triPlat([c.email,c.prenom,c.nom,c.agence,c.banniere].join(' ')).includes(q));
+  document.getElementById('vx-liste').innerHTML=vue.map(c=>{const o=vxCoches.has(c.id);return `<label class="${o?'':'non'}"><input type="checkbox" value="${caEsc(c.id)}" ${o?'checked':''} ${vxEnCours||(!o&&plein)?'disabled':''} onchange="vxCocher(this)"><span><strong>${caEsc(c.email)}</strong><br><small>${caEsc(`${c.prenom||''} ${c.nom||''}`.trim()||'—')}</small></span><span>${caEsc(c.banniere||c.agence||'—')}</span><span>${vxNouveau(c)?'<small style="color:var(--orange);">Jamais contacté</small>':'<small>Déjà contacté</small>'}</span></label>`;}).join('')||`<p style="padding:16px;color:var(--gray);">${vxFile.length?'Aucun résultat.':'Personne à qui écrire dans cette sélection.'}</p>`;
+  vxMaj();
 }
 function vxMaj(){
-  const n=Number(document.getElementById('vx-nombre').value),max=Number(document.getElementById('vx-nombre').max),b=document.getElementById('vx-envoyer');
-  const lot=vxFile.slice(0,n),nouveaux=lot.some(c=>!(Number(c.nb_envois)>0)&&Number(c.a_repondu)!==1);
-  b.disabled=vxEnCours||!Number.isInteger(n)||n<1||n>max||(nouveaux&&!document.getElementById('vx-verif').checked);
-  b.style.opacity=b.disabled?'0.45':'';b.textContent=`🎉 Envoyer ${b.disabled&&!(n>0)?'':n||''} vœux`;
+  const lot=vxLot(),n=lot.length,nouveaux=lot.filter(vxNouveau).length,max=vxPlace(),b=document.getElementById('vx-envoyer');
+  document.getElementById('vx-compte').textContent=`${n} recevr${n>1?'ont':'a'} ce courriel sur ${vxFile.length}${vxFile.length&&n>=max?` (maximum de ${VX_MAX} par jour atteint)`:''}`;
+  document.getElementById('vx-verif-bloc').style.display=nouveaux?'block':'none';
+  document.getElementById('vx-verif-texte').textContent=`${nouveaux} de ces courtiers n’${nouveaux>1?'ont':'a'} jamais été contacté${nouveaux>1?'s':''}. J’ai ouvert leur page : elle ne refuse pas les courriels commerciaux.`;
+  document.getElementById('vx-nombre').disabled=document.getElementById('vx-rien').disabled=vxEnCours;
+  b.disabled=vxEnCours||n<1||n>max||(nouveaux>0&&!document.getElementById('vx-verif').checked);
+  b.style.opacity=b.disabled?'0.45':'';b.textContent=`🎉 Envoyer ${n||''} vœux`;
 }
 async function vxContact(mail,nom,entreprise,type){
   const chercher=()=>corrContacts.find(x=>!/^(courtier|lead)_/.test(x.id)&&x.email?.trim().toLowerCase()===mail);
@@ -3630,6 +3666,7 @@ async function vxEssai(btn){
   try{
     if(!corrContacts.length)corrContacts=(await apiGet('/api/crm/correspondances/contacts')).contacts||[];
     const r=await vxPoster(await vxContact(mail,'Essai','','externe'),vxHtml());
+    if(r==='ok')suVeiller();
     etat.textContent={ok:`✅ Essai envoyé à ${mail}`,ignore:'⚠️ Cette adresse est désabonnée : aucun envoi.',erreur:'❌ L’essai n’est pas parti.',coupe:'❌ Les envois sont désactivés sur le serveur.',doute:'⚠️ Réponse perdue : regardez votre boîte avant de recommencer.'}[r];
   }catch(e){etat.textContent='❌ '+e.message;}
   btn.disabled=false;
@@ -3637,9 +3674,9 @@ async function vxEssai(btn){
 const vxGarde=e=>{e.preventDefault();e.returnValue='';};
 async function vxEnvoyer(){
   if(vxEnCours)return;
-  const n=Number(document.getElementById('vx-nombre').value),lot=vxFile.slice(0,n),etat=document.getElementById('vx-etat'),stop=document.getElementById('vx-stop');
+  const lot=vxLot(),n=lot.length,etat=document.getElementById('vx-etat'),stop=document.getElementById('vx-stop');
   if(!lot.length||n>VX_MAX-vxAujourdhui()||!confirm(`Envoyer vos vœux à ${lot.length} courtier(s) maintenant ?`))return;
-  vxEnCours=true;vxStop=false;stop.style.display='';vxMaj();window.addEventListener('beforeunload',vxGarde);
+  vxEnCours=true;vxStop=false;stop.style.display='';vxListe();window.addEventListener('beforeunload',vxGarde);
   const b={ok:0,ignore:0,erreur:0},doutes=[];let arret='',suite=0,fait=0;
   try{
     const html=vxHtml();corrContacts=(await apiGet('/api/crm/correspondances/contacts')).contacts||[];
@@ -3665,7 +3702,8 @@ async function vxEnvoyer(){
   }catch(e){arret=e.message;}
   vxEnCours=false;stop.style.display='none';window.removeEventListener('beforeunload',vxGarde);
   await chargerCourtiers();
-  if(document.getElementById('modal-voeux').classList.contains('active')&&courtiersSelectionnes.size)await vxOuvrir();else{vxFile=[];const i=document.getElementById('vx-nombre');i.max=0;i.value=0;document.getElementById('vx-resume').textContent='Sélection terminée.';vxMaj();}
+  if(document.getElementById('modal-voeux').classList.contains('active')&&courtiersSelectionnes.size)await vxOuvrir();else{vxFile=[];vxCoches.clear();const i=document.getElementById('vx-nombre');i.max=0;i.value=0;document.getElementById('vx-resume').textContent='Sélection terminée.';vxListe();}
+  suVeiller();
   etat.textContent=`${arret?'⚠️ Interrompu : '+arret+'. ':'✅ Terminé. '}${b.ok} envoyé(s)${b.ignore?`, ${b.ignore} ignoré(s)`:''}${b.erreur?`, ${b.erreur} échec(s)`:''}.${doutes.length?` À vérifier dans Resend : ${doutes.join(', ')}.`:''}`;
 }
 // ── TIROIRS ET PAGES ──
@@ -3695,13 +3733,27 @@ const SU_STATUTS={accepte:['📤 Accepté','var(--gray)'],retarde:['⏳ Retardé
 let suDonnees={envois:[],actions:[],consultations:[],branche:null},suParEmail=new Map(),suStatut='';
 const suHeure=v=>{const d=new Date(v||'');if(isNaN(d))return '—';const z=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`;};
 const suBadge=s=>{const [t,c]=SU_STATUTS[s]||[s||'—','var(--gray)'];return `<span style="color:${c};font-weight:600;white-space:nowrap;">${caEsc(t)}</span>`;};
-async function suCharger(){
-  const d=await apiGet('/api/crm/suivi').catch(()=>({}));
+// Tant qu'un envoi récent attend sa livraison, on redemande les nouvelles toutes les 20 secondes (10 minutes au plus).
+let suMinuterie=null,suFin=0;
+function suVeiller(){suFin=Date.now()+600000;suPlanifier();}
+const suAttend=()=>suDonnees.envois.some(e=>['accepte','retarde'].includes(e.statut)&&Date.now()-new Date(e.envoye_at)<600000);
+function suPlanifier(){
+  clearTimeout(suMinuterie);if(Date.now()>suFin&&!suAttend())return;
+  suMinuterie=setTimeout(async()=>{
+    if(authToken&&!document.hidden&&!vxEnCours&&document.getElementById('page-courtiers').classList.contains('active')){
+      const avant=JSON.stringify(suDonnees),d=await apiGet('/api/crm/suivi').catch(()=>({}));
+      if(d?.success&&Array.isArray(d.envois)&&JSON.stringify({actions:[],consultations:[],...d})!==avant){await suCharger(d);cfPreparer();filtrerCourtiers();}
+    }
+    suPlanifier();
+  },20000);
+}
+async function suCharger(recu){
+  const d=recu||await apiGet('/api/crm/suivi').catch(()=>({}));
   if(d?.success&&Array.isArray(d.envois))suDonnees={actions:[],consultations:[],...d};else suDonnees={envois:[],actions:[],consultations:[],branche:null};
   suParEmail=new Map();for(const e of suDonnees.envois)if(!suParEmail.has(e.email))suParEmail.set(e.email,e);   // du plus récent au plus ancien
   const s=document.getElementById('su-type'),v=s.value,types=[...new Set(suDonnees.envois.map(e=>e.type))].sort();
   s.innerHTML='<option value="">Tous les types</option>'+types.map(t=>`<option>${caEsc(t)}</option>`).join('');if(types.includes(v))s.value=v;
-  suRendre();suActions();suConsultations();
+  suRendre();suActions();suConsultations();suPlanifier();
 }
 async function suActualiser(b){b.disabled=true;await chargerCourtiers();b.disabled=false;}
 const suCourtier=c=>suParEmail.get(String(c.email||'').trim().toLowerCase());
